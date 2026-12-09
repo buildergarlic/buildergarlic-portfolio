@@ -1,0 +1,445 @@
+/* Development-only browser QA. Playwright is never loaded by index.html. */
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const http = require('node:http');
+
+const ROOT = path.resolve(__dirname, '..');
+const BASE_URL = 'http://127.0.0.1:8765/';
+const API = 'https://api.github.com/users/buildergarlic/repos**';
+const fixture = [
+  { name: 'mini-npu-simulator', description: 'MAC 연산 학습 프로젝트', language: 'Python', html_url: 'https://github.com/buildergarlic/mini-npu-simulator', stargazers_count: 2 },
+  { name: 'portfolio', description: 'Vanilla JavaScript portfolio', language: 'JavaScript', html_url: 'https://github.com/buildergarlic/portfolio', stargazers_count: 1 },
+  { name: 'notes', description: null, language: null, html_url: 'https://github.com/buildergarlic/notes', stargazers_count: 0 }
+];
+const results = [];
+const runtimeErrors = [];
+let browser;
+let server;
+
+// The same process serves the site, avoiding cross-session localhost isolation.
+const startServer = async () => {
+  const siteRoot = ROOT;
+  const mimeTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
+  server = http.createServer(async (request, response) => {
+    try {
+      const pathname = decodeURIComponent(new URL(request.url, BASE_URL).pathname);
+      const target = path.resolve(siteRoot, '.' + (pathname === '/' ? '/index.html' : pathname));
+      if (!target.startsWith(siteRoot + path.sep)) { response.writeHead(403); response.end(); return; }
+      const contents = await fs.readFile(target);
+      response.writeHead(200, { 'Content-Type': mimeTypes[path.extname(target)] || 'application/octet-stream' });
+      response.end(contents);
+    } catch { response.writeHead(404); response.end(); }
+  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(8765, '127.0.0.1', resolve); });
+};
+
+const test = async (name, operation) => {
+  const started = Date.now();
+  try {
+    const details = await operation();
+    results.push({ name, status: 'PASS', milliseconds: Date.now() - started, details: details || null });
+  } catch (error) {
+    results.push({ name, status: 'FAIL', milliseconds: Date.now() - started, error: error.message });
+  }
+  process.stdout.write(`${results.at(-1).status} ${name}\n`);
+};
+
+const boot = async ({ width = 1440, height = 960, motion = 'reduce', colorScheme = 'light', responder } = {}) => {
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion, colorScheme });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  page.on('pageerror', error => runtimeErrors.push({ url: page.url(), message: error.message }));
+  await page.route(API, responder || (route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture) })));
+  await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+  return { context, page };
+};
+
+const waitForRepos = async page => {
+  await page.waitForFunction(() => document.querySelector('#repos').getAttribute('aria-busy') === 'false');
+};
+
+const checkResponsive = async width => {
+  const { context, page } = await boot({ width, height: width === 1440 ? 960 : 900 });
+  try {
+    await waitForRepos(page);
+    const dimensions = await page.evaluate(() => ({
+      viewport: innerWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth
+    }));
+    assert.ok(dimensions.document <= dimensions.viewport + 1, `document overflow: ${JSON.stringify(dimensions)}`);
+    assert.ok(dimensions.body <= dimensions.viewport + 1, `body overflow: ${JSON.stringify(dimensions)}`);
+    assert.equal(await page.locator('h1').count(), 1);
+    for (const id of ['hero', 'about', 'skills', 'projects', 'contact']) {
+      assert.equal(await page.locator(`#${id}`).count(), 1, `Required section #${id} missing`);
+    }
+    return dimensions;
+  } finally {
+    await context.close();
+  }
+};
+
+const runCoreChecks = async () => {
+  for (const width of [360, 768, 1440]) {
+    await test(`responsive ${width}px: no horizontal overflow`, () => checkResponsive(width));
+  }
+
+  await test('mobile menu: open, close, Escape, and anchor navigation', async () => {
+    const { context, page } = await boot({ width: 360, height: 800 });
+    try {
+      assert.equal(await page.locator('#menu').isVisible(), true);
+      assert.equal(await page.locator('#menu').getAttribute('aria-expanded'), 'false');
+      await page.locator('#menu').click();
+      assert.equal(await page.locator('#menu').getAttribute('aria-expanded'), 'true');
+      assert.equal(await page.locator('#links a').first().isVisible(), true);
+      await page.locator('#menu').click();
+      assert.equal(await page.locator('#menu').getAttribute('aria-expanded'), 'false');
+      await page.locator('#menu').click();
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#menu').getAttribute('aria-expanded'), 'false');
+      assert.equal(await page.locator('#menu').evaluate(element => document.activeElement === element), true);
+      await page.locator('#menu').click();
+      await page.locator('#links a[href="#about"]').click();
+      assert.equal(await page.locator('#menu').getAttribute('aria-expanded'), 'false');
+      await page.waitForFunction(() => location.hash === '#about');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('theme: button, localStorage, and reload persistence', async () => {
+    const { context, page } = await boot();
+    try {
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+      await page.locator('#theme').click();
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+      assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.evaluate(() => localStorage.getItem('buildergarlic-portfolio:theme')), 'dark');
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+      await page.locator('#theme').click();
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('theme: initial system dark mode', async () => {
+    const { context, page } = await boot({ colorScheme: 'dark' });
+    try {
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('scroll: header at 60px, top button at 300px, return to top', async () => {
+    const { context, page } = await boot();
+    try {
+      await page.evaluate(() => scrollTo(0, 61));
+      await page.waitForFunction(() => document.querySelector('header').classList.contains('scrolled'));
+      assert.equal(await page.locator('#top').isVisible(), false);
+      await page.evaluate(() => scrollTo(0, 301));
+      await page.waitForFunction(() => document.querySelector('#top').hidden === false);
+      assert.equal(await page.locator('#top').isVisible(), true);
+      await page.locator('#top').click();
+      await page.waitForFunction(() => scrollY < 1 && document.querySelector('#top').hidden);
+      assert.equal(await page.locator('header').evaluate(element => element.classList.contains('scrolled')), false);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('portfolio filter and keyboard focus survive rerender', async () => {
+    const { context, page } = await boot();
+    try {
+      assert.equal(await page.locator('#works article').count(), 18);
+      await page.locator('#workFilters button').filter({ hasText: /^AX$/ }).click();
+      assert.equal(await page.locator('#works article').count(), 1);
+      assert.match(await page.locator('#works').innerText(), /영남육가공/);
+      assert.equal(await page.locator('#workFilters button[aria-pressed="true"]').evaluate(element => document.activeElement === element), true);
+      await page.locator('#workFilters button').filter({ hasText: /^전체$/ }).click();
+      assert.equal(await page.locator('#works article').count(), 18);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('contact form: empty, malformed email, valid values, no actual transmission', async () => {
+    const { context, page } = await boot();
+    const submittedRequests = [];
+    page.on('request', request => {
+      if (request.method() !== 'GET') submittedRequests.push({ method: request.method(), url: request.url() });
+    });
+    try {
+      assert.match(await page.locator('#contact').innerText(), /실제.*전송|전송.*않/);
+      const initialURL = page.url();
+      await page.locator('form button[type="submit"]').click();
+      for (const id of ['name', 'email', 'message']) {
+        assert.equal(await page.locator(`#${id}`).getAttribute('aria-invalid'), 'true');
+        assert.match(await page.locator(`#${id}-error`).innerText(), /필수/);
+      }
+      await page.locator('#name').fill('테스트 방문자');
+      await page.locator('#email').fill('not-an-email');
+      await page.locator('#message').fill('입력 검증을 위한 테스트 메시지입니다.');
+      await page.locator('form button[type="submit"]').click();
+      assert.match(await page.locator('#email-error').innerText(), /이메일/);
+      await page.locator('#email').fill('visitor@example.com');
+      await page.locator('form button[type="submit"]').click();
+      assert.match(await page.locator('#formStatus').innerText(), /검증 완료/);
+      assert.match(await page.locator('#formStatus').innerText(), /전송하지/);
+      assert.equal(page.url(), initialURL);
+      assert.deepEqual(submittedRequests, []);
+    } finally {
+      await context.close();
+    }
+  });
+};
+
+const runAPIChecks = async () => {
+  await test('API loading is visible until the request completes', async () => {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const { context, page } = await boot({ responder: async route => {
+      await gate;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture) });
+    } });
+    try {
+      assert.match(await page.locator('#status').innerText(), /로딩/);
+      assert.equal(await page.locator('#repos').getAttribute('aria-busy'), 'true');
+      release();
+      await waitForRepos(page);
+      assert.equal(await page.locator('#repos article').count(), 3);
+    } finally {
+      release();
+      await context.close();
+    }
+  });
+
+  await test('API success and language filter', async () => {
+    const { context, page } = await boot();
+    try {
+      await waitForRepos(page);
+      assert.equal(await page.locator('#repos article').count(), 3);
+      await page.locator('#repoFilters button').filter({ hasText: /^Python$/ }).click();
+      assert.equal(await page.locator('#repos article').count(), 1);
+      assert.match(await page.locator('#repos').innerText(), /mini-npu-simulator/);
+      assert.equal(await page.locator('#repoFilters button[aria-pressed="true"]').evaluate(element => document.activeElement === element), true);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('API empty response displays the empty state', async () => {
+    const { context, page } = await boot({ responder: route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }) });
+    try {
+      await waitForRepos(page);
+      assert.match(await page.locator('#status').innerText(), /표시할 프로젝트가 없습니다/);
+      assert.equal(await page.locator('#repos article').count(), 0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  for (const status of [403, 429]) {
+    await test(`API HTTP ${status}: error state and successful retry`, async () => {
+      let recover = false;
+      const { context, page } = await boot({ responder: route => route.fulfill({
+        status: recover ? 200 : status,
+        contentType: 'application/json',
+        body: JSON.stringify(recover ? fixture : { message: 'API rate limit exceeded' })
+      }) });
+      try {
+        await waitForRepos(page);
+        assert.match(await page.locator('#status').innerText(), /프로젝트를 불러올 수 없습니다/);
+        assert.match(await page.locator('#status').innerText(), /요청 제한/);
+        assert.equal(await page.locator('#retry').isVisible(), true);
+        recover = true;
+        await page.locator('#retry').click();
+        await waitForRepos(page);
+        assert.equal(await page.locator('#repos article').count(), 3);
+        assert.equal(await page.locator('#retry').isVisible(), false);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  await test('API network failure displays an actionable error', async () => {
+    const { context, page } = await boot({ responder: route => route.abort('failed') });
+    try {
+      await waitForRepos(page);
+      assert.match(await page.locator('#status').innerText(), /네트워크 연결/);
+      assert.equal(await page.locator('#retry').isVisible(), true);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('API malformed URL and HTML-looking content do not break or inject cards', async () => {
+    const data = [
+      { name: '<img src=x onerror=alert(1)>', description: '<script>window.injected=true</script>', language: 'JavaScript', html_url: 'not a URL' },
+      { name: 'unsafe-link', description: 'URL protocol check', language: null, html_url: 'javascript:alert(1)' },
+      null,
+      {}
+    ];
+    const { context, page } = await boot({ responder: route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }) });
+    try {
+      await waitForRepos(page);
+      assert.equal(await page.locator('#repos article').count(), 2);
+      assert.equal(await page.locator('#repos img, #repos script').count(), 0);
+      assert.equal(await page.locator('#repos article a').first().getAttribute('href'), 'https://github.com/buildergarlic');
+      assert.equal(await page.locator('#repos article a').last().getAttribute('href'), 'https://github.com/buildergarlic');
+    } finally {
+      await context.close();
+    }
+  });
+};
+
+const runRunwayChecks = async () => {
+  await test('runway: next, previous, wraparound, pagination, and arrow keys', async () => {
+    const { context, page } = await boot();
+    const selectedIndex = () => page.locator('.runway-book[aria-pressed="true"]').getAttribute('data-index');
+    try {
+      const bookCount = await page.locator('.runway-book').count();
+      assert.ok(bookCount >= 2, 'At least two runway projects are required');
+      assert.equal(await selectedIndex(), '0');
+      const originalTitle = await page.locator('#runway-title').innerText();
+      await page.locator('#runway-next').click();
+      assert.equal(await selectedIndex(), '1');
+      assert.notEqual(await page.locator('#runway-title').innerText(), originalTitle);
+      await page.locator('#runway-prev').click();
+      assert.equal(await selectedIndex(), '0');
+      await page.locator('#runway-prev').click();
+      assert.equal(await selectedIndex(), String(bookCount - 1));
+      await page.locator('.runway').focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await selectedIndex(), '0');
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await selectedIndex(), String(bookCount - 1));
+      const selection = Math.min(3, bookCount - 1);
+      await page.locator('#runway-pagination button').nth(selection).click();
+      assert.equal(await selectedIndex(), String(selection));
+      assert.match(await page.locator('#runway-number').innerText(), new RegExp(String(selection + 1).padStart(2, '0')));
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('runway: autoplay is opt-in, advances after 4.5s, and manual input stops it', async () => {
+    const { context, page } = await boot({ motion: 'no-preference' });
+    try {
+      assert.equal(await page.locator('#runway-play').getAttribute('aria-pressed'), 'false');
+      await page.locator('#runway-play').click();
+      assert.equal(await page.locator('#runway-play').getAttribute('aria-pressed'), 'true');
+      await page.waitForFunction(() => document.querySelector('.runway-book[aria-pressed="true"]').dataset.index === '1', null, { timeout: 6500 });
+      await page.locator('#runway-next').click();
+      assert.equal(await page.locator('#runway-play').getAttribute('aria-pressed'), 'false');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('runway: reduced motion removes transitions and keeps manual navigation', async () => {
+    const { context, page } = await boot({ motion: 'reduce' });
+    try {
+      assert.equal(await page.locator('#runway-play').getAttribute('aria-pressed'), 'false');
+      const duration = await page.locator('.runway-book').first().evaluate(element => getComputedStyle(element).transitionDuration);
+      assert.ok(duration.split(',').every(value => parseFloat(value) === 0), `transitionDuration=${duration}`);
+      await page.locator('.runway').focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.locator('.runway-book[aria-pressed="true"]').getAttribute('data-index'), '1');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('runway: horizontal swipe changes the active project', async () => {
+    const { context, page } = await boot({ width: 390, height: 844 });
+    try {
+      const stage = page.locator('#runway-stage');
+      await stage.scrollIntoViewIfNeeded();
+      const box = await stage.boundingBox();
+      const y = box.y + box.height - 20;
+      await page.mouse.move(box.x + box.width * 0.75, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.25, y, { steps: 8 });
+      await page.mouse.up();
+      assert.equal(await page.locator('.runway-book[aria-pressed="true"]').getAttribute('data-index'), '1');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('runway: desktop pagination does not overlap caption text in any slide', async () => {
+    const { context, page } = await boot();
+    try {
+      const collisions = [];
+      const count = await page.locator('#runway-pagination button').count();
+      for (let index = 0; index < count; index++) {
+        await page.locator('#runway-pagination button').nth(index).click();
+        const overlap = await page.evaluate(() => {
+          const dots = document.querySelector('#runway-pagination').getBoundingClientRect();
+          return ['#runway-number', '#runway-category', '#runway-title', '#runway-description'].filter(selector => {
+            const range = document.createRange();
+            const element = document.querySelector(selector);
+            if (!element) return false;
+            range.selectNodeContents(element);
+            return [...range.getClientRects()].some(text => Math.min(dots.right, text.right) - Math.max(dots.left, text.left) > 1 && Math.min(dots.bottom, text.bottom) - Math.max(dots.top, text.top) > 1);
+          });
+        });
+        if (overlap.length) collisions.push({ index, overlap });
+      }
+      assert.deepEqual(collisions, []);
+    } finally {
+      await context.close();
+    }
+  });
+};
+
+const captureScreenshots = async () => {
+  const destination = path.join(ROOT, 'docs/images');
+  await fs.mkdir(destination, { recursive: true });
+  for (const shot of [
+    { name: 'desktop', width: 1440, height: 1000, colorScheme: 'light' },
+    { name: 'mobile', width: 390, height: 844, colorScheme: 'light' },
+    { name: 'dark', width: 1440, height: 1000, colorScheme: 'dark' }
+  ]) {
+    await test(`screenshot ${shot.name}`, async () => {
+      const { context, page } = await boot(shot);
+      try {
+        await waitForRepos(page);
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({ path: path.join(destination, `${shot.name}.png`), fullPage: false });
+        return { path: `docs/images/${shot.name}.png`, viewport: `${shot.width}×${shot.height}`, dataSource: 'Deterministic GitHub API fixture for QA; the shipped page uses the real API.' };
+      } finally {
+        await context.close();
+      }
+    });
+  }
+};
+
+(async () => {
+  const started = new Date().toISOString();
+  await fs.mkdir(path.join(ROOT, 'qa'), { recursive: true });
+  try {
+    await startServer();
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+    await runCoreChecks();
+    await runAPIChecks();
+    await runRunwayChecks();
+    await captureScreenshots();
+  } catch (error) {
+    results.push({ name: 'QA runner', status: 'FAIL', error: error.stack });
+  } finally {
+    if (browser) await browser.close();
+    if (server) await new Promise(resolve => server.close(resolve));
+    if (runtimeErrors.length) results.push({ name: 'Uncaught browser exceptions', status: 'FAIL', errors: runtimeErrors });
+    const report = { started, completed: new Date().toISOString(), baseURL: BASE_URL, environment: { browser: 'Chromium', playwright: require('playwright/package.json').version, api: 'Mocked responses for deterministic QA; production API is checked separately.' }, passed: results.filter(row => row.status === 'PASS').length, failed: results.filter(row => row.status === 'FAIL').length, runtimeErrors, results };
+    await fs.writeFile(path.join(ROOT, 'qa/results.json'), JSON.stringify(report, null, 2));
+    process.stdout.write(JSON.stringify({ passed: report.passed, failed: report.failed, report: path.join(ROOT, 'qa/results.json') }) + '\n');
+    process.exitCode = report.failed ? 1 : 0;
+  }
+})();

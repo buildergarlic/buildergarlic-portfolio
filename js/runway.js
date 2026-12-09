@@ -35,9 +35,12 @@
     </button>
   `).join('');
 
+  const categoryLabels = ['AX', 'BOOKS', 'MEDIA', 'LEARN', 'LOCAL', 'CODE'];
+  const archiveCategories = ['AX', '출판', '미디어', '교육', '창업', null];
   collection.forEach(({spine}, index) => {
     const dot = document.createElement('button');
     dot.type = 'button';
+    dot.textContent = categoryLabels[index];
     dot.setAttribute('aria-label', `${index + 1}번 ${spine} 선택`);
     dot.addEventListener('click', () => choose(index, true));
     pagination.append(dot);
@@ -50,19 +53,20 @@
     const { index, playing } = runwayState;
     const current = collection[index];
     books.forEach((book, bookIndex) => {
-      let slot = (bookIndex - index + collection.length) % collection.length;
-      if (slot > collection.length / 2) slot -= collection.length;
+      const slot = (bookIndex - index + collection.length) % collection.length;
       book.dataset.slot = String(slot);
       book.tabIndex = slot === 0 ? 0 : -1;
       book.setAttribute('aria-pressed', String(slot === 0));
-      book.setAttribute('aria-hidden', String(Math.abs(slot) === 3));
+      book.setAttribute('aria-hidden', 'false');
     });
     dots.forEach((dot, dotIndex) => dot.setAttribute('aria-pressed', String(dotIndex === index)));
     select('#runway-number').textContent = `${String(index + 1).padStart(2, '0')} / ${String(collection.length).padStart(2, '0')}`;
     select('#runway-category').textContent = current.category;
     select('#runway-title').textContent = current.title;
     select('#runway-description').textContent = current.description;
-    select('#runway-play').textContent = playing ? '일시 정지 Ⅱ' : '자동 재생 ▷';
+    select('#runway-link').href = current.theme === 'code' ? '#projects' : '#work';
+    select('#runway-play').textContent = playing ? 'Ⅱ' : '▷';
+    select('#runway-play').setAttribute('aria-label', playing ? '자동 재생 일시 정지' : '자동 재생 시작');
     select('#runway-play').setAttribute('aria-pressed', String(playing));
   };
 
@@ -80,6 +84,12 @@
   }
 
   books.forEach((book, index) => book.addEventListener('click', () => choose(index, true)));
+  select('#runway-link').addEventListener('click', () => {
+    const category = archiveCategories[runwayState.index];
+    if (category) {
+      [...document.querySelectorAll('#workFilters button')].find(button => button.textContent === category)?.click();
+    }
+  });
   select('#runway-prev').addEventListener('click', () => choose(runwayState.index - 1, true));
   select('#runway-next').addEventListener('click', () => choose(runwayState.index + 1, true));
   select('#runway-play').addEventListener('click', () => {

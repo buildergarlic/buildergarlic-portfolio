@@ -4,9 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="김동구, BuilderGarlic. 출판과 미디어, AI 교육과 AX 프로젝트를 만드는 사람. 연도와 분야별 작업 기록을 만나보세요.">
-  <meta name="theme-color" content="#f2f1eb">
+  <meta name="theme-color" content="#ffffff">
   <title>김동구 · BuilderGarlic — Ideas on the Runway</title>
   <link rel="icon" type="image/svg+xml" href="images/profile.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600;700&family=Noto+Serif+KR:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <script src="js/app.js" defer></script>
   <script src="js/runway.js" defer></script>
@@ -14,48 +17,47 @@
 <body>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
   <header class="site-header">
-    <nav class="navigation shell" aria-label="주 메뉴">
-      <a class="brand" href="#hero" aria-label="BuilderGarlic 홈">builder<span>garlic</span><span class="brand-dot" aria-hidden="true">✳</span></a>
-      <div id="links" class="nav-links">
-        <a href="#about">소개</a>
-        <a href="#work">작업</a>
-        <a href="#career">연혁</a>
-        <a href="#skills">역량</a>
-        <a href="#projects">GitHub</a>
-        <a class="nav-contact" href="#contact">함께 만들기 <span aria-hidden="true">↗</span></a>
-      </div>
+    <nav class="navigation" aria-label="주 메뉴">
+      <div class="runway-nav"><a class="current" href="#hero">RUNWAY</a><a href="#work">ARCHIVE</a></div>
+      <a class="brand wordmark" href="#hero" aria-label="BuilderGarlic 홈">BUILDER GARLIC<span class="wordmark-location">JINHAE</span></a>
       <div class="nav-actions">
+        <a class="contact-top" href="#contact">CONTACT ↗</a>
         <button id="theme" class="icon-button" type="button" aria-label="다크 모드로 전환" aria-pressed="false"><span aria-hidden="true">◐</span></button>
         <button id="menu" class="icon-button menu-button" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="links"><span aria-hidden="true">☰</span></button>
+      </div>
+      <div id="links" class="nav-links">
+        <a href="#about">소개 <span>01</span></a><a href="#work">작업 아카이브 <span>02</span></a><a href="#career">연혁 <span>03</span></a><a href="#skills">역량 <span>04</span></a><a href="#projects">GitHub <span>05</span></a><a href="#contact">함께 만들기 <span>↗</span></a>
       </div>
     </nav>
   </header>
 
   <main id="main-content">
-    <section id="hero" class="hero shell" aria-labelledby="hero-title">
-      <div class="hero-topline"><p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> INDEPENDENT BUILDER · GIM DONGGU</p><p class="hero-location">BASED IN JINHAE, KOREA</p></div>
-      <div class="hero-heading">
-        <h1 id="hero-title">생각을 꺼내,<br><span>세상에</span> 내놓다<span class="full-stop">.</span></h1>
-        <div class="hero-intro"><p>책 한 권에서, 교실을 지나, AI까지.<br>사람에게 닿는 새로운 경험을 만듭니다.</p><p class="hero-name">김동구 <span>BuilderGarlic</span></p><a class="text-link" href="#work">작업 아카이브 둘러보기 <span aria-hidden="true">↗</span></a></div>
-      </div>
-
+    <section id="hero" class="hero" aria-labelledby="hero-title">
       <div class="runway" role="region" aria-roledescription="캐러셀" aria-label="대표 프로젝트 런웨이" tabindex="0">
-        <div class="runway-label"><span>SELECTED WORK</span><span>THE RUNWAY / 2026 EDITION</span></div>
+        <div class="runway-intro">
+          <p class="eyebrow">THE COLLECTION / 2026</p>
+          <h1 id="hero-title">책에서 시작해,<br>다음의 가능성으로.</h1>
+          <p class="runway-intro-copy">출판과 미디어, 교육과 AI.<br>생각을 세상에 꺼내 놓는 김동구의 작업들.</p>
+          <a class="intro-person" href="#about">김동구 · BUILDERGARLIC <span aria-hidden="true">↗</span></a>
+        </div>
         <div class="stage" id="runway-stage" aria-label="입체 책으로 보는 대표 프로젝트">
-          <div class="stage-backdrop" aria-hidden="true">MAKE<br>IT REAL.</div>
           <div class="stage-floor" aria-hidden="true"></div>
-          <div class="stage-line line-left" aria-hidden="true"></div>
-          <div class="stage-line line-right" aria-hidden="true"></div>
           <div id="runway-books" class="runway-books"></div>
-          <span class="stage-note" aria-hidden="true">A COLLECTION OF IDEAS<br>BROUGHT TO LIFE.</span>
         </div>
-        <div class="runway-bottom">
-          <div class="runway-caption" aria-live="polite" aria-atomic="true"><span id="runway-number" class="runway-number">01 / 06</span><div><p id="runway-category" class="eyebrow">AX · EDUCATION</p><h2 id="runway-title">AI를 현장의 언어로.</h2><p id="runway-description">AX4U — 기업의 일하는 방식을 바꾸는 교육과 도구.</p></div></div>
-          <div class="runway-controls"><button id="runway-play" class="play-button" type="button" aria-pressed="false">자동 재생</button><button id="runway-prev" class="circle-button" type="button" aria-label="이전 대표 프로젝트">←</button><button id="runway-next" class="circle-button" type="button" aria-label="다음 대표 프로젝트">→</button></div>
+        <div class="runway-caption" aria-live="polite" aria-atomic="true">
+          <span id="runway-number" class="runway-number">01 / 06</span>
+          <h2 id="runway-title">AI를 현장의 언어로.</h2>
+          <p id="runway-category" class="eyebrow">AX · EDUCATION</p>
+          <p id="runway-description">AX4U — 기업의 일하는 방식을 바꾸는 교육과 도구.</p>
+          <a id="runway-link" class="runway-cta" href="#work">작업 살펴보기 <span aria-hidden="true">↗</span></a>
         </div>
-        <div class="runway-pagination" id="runway-pagination" aria-label="대표 프로젝트 선택"></div>
+        <div class="runway-footer">
+          <p class="runway-edition">SELECTED WORKS <span>01—06</span></p>
+          <div class="runway-pagination" id="runway-pagination" role="group" aria-label="분야별 대표 프로젝트 선택"></div>
+          <div class="runway-controls"><button id="runway-prev" class="circle-button" type="button" aria-label="이전 대표 프로젝트">←</button><button id="runway-play" class="circle-button play-button" type="button" aria-label="자동 재생 시작" aria-pressed="false">▷</button><button id="runway-next" class="circle-button" type="button" aria-label="다음 대표 프로젝트">→</button></div>
+        </div>
       </div>
-      <div class="hero-footnote"><p>책 표지는 각 작업을 소개하기 위한 그래픽입니다.</p><a href="#about">SCROLL TO EXPLORE <span aria-hidden="true">↓</span></a></div>
+      <div class="hero-footnote"><p>책 표지는 각 작업을 소개하는 오리지널 그래픽입니다.</p><a href="#about">EXPLORE THE ARCHIVE <span aria-hidden="true">↓</span></a></div>
     </section>
 
     <div class="discipline-strip" aria-hidden="true"><div class="shell"><span>PUBLISHING</span><span>✳</span><span>EDUCATION</span><span>✳</span><span>AX & AI</span><span>✳</span><span>LOCAL CULTURE</span><span>✳</span></div></div>
@@ -99,7 +101,7 @@
       <form class="contact-form" novalidate aria-describedby="form-note"><p id="form-note" class="form-note">입력 확인용 데모이며 실제 전송되지 않습니다. 문의는 이메일 링크로 보내 주세요.</p><div class="form-field"><label for="name">이름 <span>NAME</span></label><input id="name" name="name" type="text" autocomplete="name" required aria-describedby="name-error" placeholder="이름을 알려 주세요"><small id="name-error" class="field-error"></small></div><div class="form-field"><label for="email">이메일 <span>EMAIL</span></label><input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-error" placeholder="hello@example.com"><small id="email-error" class="field-error"></small></div><div class="form-field"><label for="message">하고 싶은 이야기 <span>MESSAGE</span></label><textarea id="message" name="message" required aria-describedby="message-error" placeholder="어떤 작업을 함께 만들고 싶으신가요?"></textarea><small id="message-error" class="field-error"></small></div><button class="button form-submit" type="submit">입력 내용 확인 <span aria-hidden="true">↗</span></button><p id="formStatus" role="status" aria-live="polite"></p></form>
     </div></section>
   </main>
-  <footer class="site-footer shell"><a class="brand footer-brand" href="#hero">builder<span>garlic</span><span class="brand-dot" aria-hidden="true">✳</span></a><p>© 2026 김동구. All rights reserved.</p><a href="#hero">BACK TO TOP ↑</a></footer>
+  <footer class="site-footer shell"><a class="brand footer-brand" href="#hero">builder<span>garlic</span><span class="brand-dot" aria-hidden="true">✳</span></a><p>© 2026 김동구. All rights reserved.</p><a class="footer-social" href="https://github.com/buildergarlic" target="_blank" rel="noopener noreferrer">GITHUB ↗</a><a href="#hero">BACK TO TOP ↑</a></footer>
   <button id="top" class="back-to-top" type="button" aria-label="맨 위로 이동" hidden>↑</button>
   <noscript><p class="noscript-message">프로젝트 필터, 런웨이와 GitHub 목록은 JavaScript를 켜면 사용할 수 있습니다.</p></noscript>
 </body>
