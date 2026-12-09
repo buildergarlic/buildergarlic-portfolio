@@ -1,0 +1,183 @@
+{
+  "started": "2026-12-09T13:14:14.832Z",
+  "completed": "2026-12-09T13:14:29.536Z",
+  "baseURL": "http://127.0.0.1:8765/",
+  "environment": {
+    "browser": "Chromium",
+    "playwright": "1.62.1",
+    "api": "Mocked responses for deterministic QA; production API is checked separately."
+  },
+  "passed": 24,
+  "failed": 0,
+  "runtimeErrors": [],
+  "results": [
+    {
+      "name": "responsive 360px: no horizontal overflow",
+      "status": "PASS",
+      "milliseconds": 410,
+      "details": {
+        "viewport": 360,
+        "document": 360,
+        "body": 360
+      }
+    },
+    {
+      "name": "responsive 768px: no horizontal overflow",
+      "status": "PASS",
+      "milliseconds": 314,
+      "details": {
+        "viewport": 768,
+        "document": 768,
+        "body": 768
+      }
+    },
+    {
+      "name": "responsive 1440px: no horizontal overflow",
+      "status": "PASS",
+      "milliseconds": 364,
+      "details": {
+        "viewport": 1440,
+        "document": 1440,
+        "body": 1440
+      }
+    },
+    {
+      "name": "mobile menu: open, close, Escape, and anchor navigation",
+      "status": "PASS",
+      "milliseconds": 484,
+      "details": null
+    },
+    {
+      "name": "theme: button, localStorage, and reload persistence",
+      "status": "PASS",
+      "milliseconds": 619,
+      "details": null
+    },
+    {
+      "name": "theme: initial system dark mode",
+      "status": "PASS",
+      "milliseconds": 314,
+      "details": null
+    },
+    {
+      "name": "scroll: header at 60px, top button at 300px, return to top",
+      "status": "PASS",
+      "milliseconds": 407,
+      "details": null
+    },
+    {
+      "name": "portfolio filter and keyboard focus survive rerender",
+      "status": "PASS",
+      "milliseconds": 395,
+      "details": null
+    },
+    {
+      "name": "contact form: empty, malformed email, valid values, no actual transmission",
+      "status": "PASS",
+      "milliseconds": 434,
+      "details": null
+    },
+    {
+      "name": "API loading is visible until the request completes",
+      "status": "PASS",
+      "milliseconds": 334,
+      "details": null
+    },
+    {
+      "name": "API success and language filter",
+      "status": "PASS",
+      "milliseconds": 367,
+      "details": null
+    },
+    {
+      "name": "API empty response displays the empty state",
+      "status": "PASS",
+      "milliseconds": 333,
+      "details": null
+    },
+    {
+      "name": "API HTTP 403: error state and successful retry",
+      "status": "PASS",
+      "milliseconds": 417,
+      "details": null
+    },
+    {
+      "name": "API HTTP 429: error state and successful retry",
+      "status": "PASS",
+      "milliseconds": 400,
+      "details": null
+    },
+    {
+      "name": "API network failure displays an actionable error",
+      "status": "PASS",
+      "milliseconds": 330,
+      "details": null
+    },
+    {
+      "name": "API malformed URL and HTML-looking content do not break or inject cards",
+      "status": "PASS",
+      "milliseconds": 332,
+      "details": null
+    },
+    {
+      "name": "runway: next, previous, wraparound, pagination, and arrow keys",
+      "status": "PASS",
+      "milliseconds": 467,
+      "details": null
+    },
+    {
+      "name": "runway: autoplay is opt-in, advances after 4.5s, and manual input stops it",
+      "status": "PASS",
+      "milliseconds": 4892,
+      "details": null
+    },
+    {
+      "name": "runway: reduced motion removes transitions and keeps manual navigation",
+      "status": "PASS",
+      "milliseconds": 336,
+      "details": null
+    },
+    {
+      "name": "runway: horizontal swipe changes the active project",
+      "status": "PASS",
+      "milliseconds": 485,
+      "details": null
+    },
+    {
+      "name": "runway: desktop pagination does not overlap caption text in any slide",
+      "status": "PASS",
+      "milliseconds": 551,
+      "details": null
+    },
+    {
+      "name": "screenshot desktop",
+      "status": "PASS",
+      "milliseconds": 511,
+      "details": {
+        "path": "docs/images/desktop.png",
+        "viewport": "1440×1000",
+        "dataSource": "Deterministic GitHub API fixture for QA; the shipped page uses the real API."
+      }
+    },
+    {
+      "name": "screenshot mobile",
+      "status": "PASS",
+      "milliseconds": 352,
+      "details": {
+        "path": "docs/images/mobile.png",
+        "viewport": "390×844",
+        "dataSource": "Deterministic GitHub API fixture for QA; the shipped page uses the real API."
+      }
+    },
+    {
+      "name": "screenshot dark",
+      "status": "PASS",
+      "milliseconds": 477,
+      "details": {
+        "path": "docs/images/dark.png",
+        "viewport": "1440×1000",
+        "dataSource": "Deterministic GitHub API fixture for QA; the shipped page uses the real API."
+      }
+    }
+  ]
+}
