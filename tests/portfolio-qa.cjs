@@ -10,9 +10,14 @@ const BASE_URL = 'http://127.0.0.1:8765/';
 const API = 'https://api.github.com/users/buildergarlic/repos**';
 const fixture = [
   { id: 1332710961, name: 'reading-shelf', description: '읽은 책을 정리하는 도구', language: 'Python', html_url: 'https://github.com/buildergarlic/reading-shelf', stargazers_count: 2 },
-  { id: 1489896150, name: 'portfolio', description: 'Vanilla JavaScript portfolio', language: 'JavaScript', html_url: 'https://github.com/buildergarlic/portfolio', stargazers_count: 1 },
+  { id: 2500000001, name: 'portfolio', description: 'Vanilla JavaScript portfolio', language: 'JavaScript', html_url: 'https://github.com/buildergarlic/portfolio', stargazers_count: 1 },
   { id: 1338764197, name: 'notes', description: null, language: null, html_url: 'https://github.com/buildergarlic/notes', stargazers_count: 0 },
-  { id: -1, name: 'unlisted-placeholder', description: null, language: 'Other' }
+  { id: -1, name: 'invalid-placeholder' },
+  { id: 2500000002, name: 'private-test', private: true },
+  { id: 2500000003, name: 'new-codyssey-test' },
+  { id: 2500000004, name: 'test', topics: ['codyssey'] },
+  { id: 2500000005, name: 'training', description: '코디세이' },
+  ...[1489896150, 1451139772, 1449651630, 1286878620].map(id => ({ id, name: 'renamed-' + id }))
 ];
 const results = [];
 const runtimeErrors = [];
@@ -207,7 +212,7 @@ const runCoreChecks = async () => {
 };
 
 const runAPIChecks = async () => {
-  await test('API loading is visible until the request completes', async () => {
+  await test('Snapshot is usable while the API loads', async () => {
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     const { context, page } = await boot({ responder: async route => {
@@ -215,7 +220,7 @@ const runAPIChecks = async () => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture) });
     } });
     try {
-      assert.match(await page.locator('#status').innerText(), /로딩/);
+      assert.equal(await page.locator('#repos article').count(), 16);
       assert.equal(await page.locator('#repos').getAttribute('aria-busy'), 'true');
       release();
       await waitForRepos(page);
@@ -251,39 +256,30 @@ const runAPIChecks = async () => {
     }
   });
 
-  for (const status of [403, 429]) {
-    await test(`API HTTP ${status}: error state and successful retry`, async () => {
-      let recover = false;
-      const { context, page } = await boot({ responder: route => route.fulfill({
-        status: recover ? 200 : status,
-        contentType: 'application/json',
-        body: JSON.stringify(recover ? fixture : { message: 'API rate limit exceeded' })
-      }) });
+  for (const status of [403, 429, 500, 'offline']) {
+    await test('Snapshot and filters survive ' + status, async () => {
+      const { context, page } = await boot({ responder: route => status === 'offline'
+        ? route.abort('failed') : route.fulfill({ status, body: '{}' }) });
       try {
         await waitForRepos(page);
-        assert.match(await page.locator('#status').innerText(), /프로젝트를 불러올 수 없습니다/);
-        assert.match(await page.locator('#status').innerText(), /요청 제한/);
-        assert.equal(await page.locator('#retry').isVisible(), true);
-        recover = true;
-        await page.locator('#retry').click();
-        await waitForRepos(page);
-        assert.equal(await page.locator('#repos article').count(), 3);
-        assert.equal(await page.locator('#retry').isVisible(), false);
-      } finally {
-        await context.close();
-      }
+        assert.deepEqual(await page.locator('#repos h3').allTextContents(), ["sangmung_ani_project","swa-rocket-project","my-quiz-game","policy-effect-analytics-agent","suseoro","ginuni","synopsis-to-scenario","opendataloader-pdf","stock_invest_game","nadia-shoe-game","devtime","whisper.cpp","WebCrawler","movie_app_2019","lec_board-app","lecture_javascript"]);
+        assert.equal(await page.locator('#status').innerText(), '16개 프로젝트');
+        await page.locator('#repoFilters button').filter({ hasText: /^Python$/ }).click();
+        assert.equal(await page.locator('#repos article').count(), 4);
+      } finally { await context.close(); }
     });
   }
 
-  await test('API network failure displays an actionable error', async () => {
-    const { context, page } = await boot({ responder: route => route.abort('failed') });
+  await test('Load all pages, deduplicate and exclude training projects', async () => {
+    const first = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, name: 'item-' + i }));
+    const { context, page } = await boot({ responder: route => {
+      const number = new URL(route.request().url()).searchParams.get('page');
+      return route.fulfill({ json: number === '1' ? first : [...fixture, first[0]] });
+    } });
     try {
       await waitForRepos(page);
-      assert.match(await page.locator('#status').innerText(), /네트워크 연결/);
-      assert.equal(await page.locator('#retry').isVisible(), true);
-    } finally {
-      await context.close();
-    }
+      assert.equal(await page.locator('#repos article').count(), 103);
+    } finally { await context.close(); }
   });
 
   await test('API malformed URL and HTML-looking content do not break or inject cards', async () => {

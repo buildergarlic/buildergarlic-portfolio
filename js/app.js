@@ -14,16 +14,36 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character =>
   "'": '&#39;'
 }[character]));
 
-// 공개 포트폴리오에 소개할 프로젝트만 GitHub의 고유 번호로 선택합니다.
-const PORTFOLIO_PROJECTS = new Set([
-  317800267, 321737257, 321753664, 397962250,
-  1060263368, 1070916752, 1070979050, 1158318650,
-  1186310387, 1332710961, 1338764197, 1370907741,
-  1425937854, 1442967978, 1448272289, 1449804703,
-  1489896150,
-]);
 const GITHUB_USER = 'buildergarlic';
 const GITHUB_PROFILE = `https://github.com/${GITHUB_USER}`;
+// 공개 프로젝트 스냅샷: API가 느리거나 차단되어도 즉시 표시합니다.
+const PROJECT_SNAPSHOT = [
+  ["sangmung_ani_project",null,0,"상멍이 애니메이션 영상 모음"],
+  ["swa-rocket-project",null,0,null],
+  ["my-quiz-game",null,0,null],
+  ["policy-effect-analytics-agent","Python",0,null],
+  ["suseoro","Python",2,"학교도서관 사서를 위한 수서 자동화 프로그램"],
+  ["ginuni","TypeScript",2,"화면해설 작가를 위한 타임스탬프가 찍힌 대본 자동 생성 프로그램"],
+  ["synopsis-to-scenario","Python",0,"시놉시스 → 장편 영화 시나리오 전환 멀티 에이전트 워크플로우 엔진 (Claude Code)"],
+  ["opendataloader-pdf","Java",0,"PDF Parser for AI-ready data. Automate PDF accessibility. Open-source."],
+  ["stock_invest_game","JavaScript",0,null],
+  ["nadia-shoe-game","TypeScript",0,null],
+  ["devtime","TypeScript",0,"개발 시간 추적 앱"],
+  ["whisper.cpp","C++",0,"Port of OpenAI's Whisper model in C/C++"],
+  ["WebCrawler","Python",0,"Web crawlers using Python"],
+  ["movie_app_2019","JavaScript",0,"React JS Fundamentals Course (2019 Update!)"],
+  ["lec_board-app","JavaScript",0,"리액트를 이용한 게시판 제작 프로젝트"],
+  ["lecture_javascript","HTML",0,null],
+].map(([name, language, stargazers_count, description]) => ({
+  name, language, stargazers_count, description, html_url: GITHUB_PROFILE + '/' + name
+}));
+
+// 실습 및 제출 저장소는 이름이 바뀌어도 제외합니다.
+const EXCLUDED_IDS = new Set([1489896150, 1451139772, 1449651630, 1286878620]);
+const isPublicProject = repo => repo && Number.isSafeInteger(repo.id) && repo.id > 0 &&
+  typeof repo.name === 'string' && repo.name.trim() && !repo.private &&
+  (!repo.visibility || repo.visibility === 'public') && !EXCLUDED_IDS.has(repo.id) &&
+  !/codyssey|코디세이/i.test([repo.name, repo.description, ...(repo.topics || [])].join(' '));
 const API_TIMEOUT_MS = 12000;
 const THEME_STORAGE_KEY = 'buildergarlic-portfolio:theme';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -68,9 +88,7 @@ const state = {
   menuOpen: false,
   work: '전체',
   language: '전체',
-  repos: [],
-  status: 'loading',
-  error: '',
+  repos: PROJECT_SNAPSHOT,
   form: {}
 };
 
@@ -215,26 +233,9 @@ const getSafeRepositoryURL = value => {
   return GITHUB_PROFILE;
 };
 
-// 9. API 상태를 한곳에서 화면에 반영합니다.
+// 9. 표시 중인 프로젝트와 언어 필터를 함께 갱신합니다.
 const renderRepos = () => {
-  const { status, error, repos, language } = state;
-  $('#retry').hidden = status !== 'error';
-  $('#retry').disabled = status === 'loading';
-  $('#repos').setAttribute('aria-busy', String(status === 'loading'));
-  $('#repos').replaceChildren();
-
-  if (status === 'loading') {
-    $('#repoFilters').replaceChildren();
-    $('#status').textContent = '로딩 중…';
-    return;
-  }
-
-  if (status === 'error') {
-    $('#repoFilters').replaceChildren();
-    $('#status').textContent = `프로젝트를 불러올 수 없습니다. ${error}`;
-    return;
-  }
-
+  const { repos, language } = state;
   const languages = ['전체', ...new Set(repos.map(repo => repo.language || '기타'))];
   renderFilters($('#repoFilters'), languages, language, value => {
     state.language = value;
@@ -260,53 +261,40 @@ const renderRepos = () => {
   `).join('');
 };
 
-// async/await는 요청을 기다리는 동안 다른 UI 이벤트의 처리를 막지 않습니다.
-// 공개 저장소를 최근 수정 순으로 최대 100개 요청합니다. 토큰은 사용하지 않습니다.
-const loadRepos = async () => {
-  state.status = 'loading';
-  state.error = '';
-  renderRepos();
-
+// 백그라운드에서 전체 페이지를 가져옵니다. 일부만 성공하면 기존 목록을 유지합니다.
+const refreshRepos = async () => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+  const projects = new Map();
   try {
-    const response = await fetch(
-      `https://api.github.com/users/${GITHUB_USER}/repos?per_page=100&sort=updated`,
-      { signal: controller.signal }
-    );
-
-    if (!response.ok) {
-      const message = response.status === 403 || response.status === 429
-        ? 'API 요청 제한 또는 접근 제한입니다. 잠시 후 재시도하세요.'
-        : `HTTP ${response.status}. 잠시 후 재시도하세요.`;
-      throw new Error(message);
+    for (let page = 1; ; page++) {
+      const response = await fetch(
+        `https://api.github.com/users/${GITHUB_USER}/repos?per_page=100&sort=updated&type=owner&page=${page}`,
+        { signal: controller.signal, credentials: 'omit' }
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!Array.isArray(data)) return;
+      for (const repo of data) {
+        if (isPublicProject(repo)) projects.set(repo.id, repo);
+      }
+      if (data.length < 100) break;
     }
-
-    const data = await response.json();
-    if (!Array.isArray(data)) {
-      throw new Error('GitHub 응답 형식이 올바르지 않습니다.');
+    state.repos = [...projects.values()];
+    if (!state.repos.some(repo => (repo.language || '기타') === state.language)) {
+      state.language = '전체';
     }
-
-    // 새 저장소가 만들어져도 전시 목록에는 자동으로 추가하지 않습니다.
-    state.repos = data.filter(repo => (
-      repo && typeof repo.name === 'string' && PORTFOLIO_PROJECTS.has(repo.id)
-    ));
-    state.language = '전체';
-    state.status = 'success';
-  } catch (error) {
-    state.status = 'error';
-    state.error = error.name === 'AbortError'
-      ? '응답 시간이 초과되었습니다. 연결을 확인하고 다시 시도하세요.'
-      : error instanceof TypeError
-        ? '네트워크 연결을 확인하고 다시 시도하세요.'
-        : error.message;
+    renderRepos();
+  } catch {
+    // 연결 실패 및 시간 초과 시에도 이미 표시된 카드와 필터를 유지합니다.
   } finally {
     clearTimeout(timeout);
-    renderRepos();
+    $('#repos').setAttribute('aria-busy', 'false');
   }
 };
-$('#retry').addEventListener('click', loadRepos);
-loadRepos();
+
+renderRepos();
+refreshRepos();
 
 // 10. 폼: input/submit → 유효성 상태 변경 → 필드 가까이에 오류 표시
 // 실제 메시지 전송 기능은 없습니다. 입력 내용을 외부로 보내거나 저장하지 않습니다.
