@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, '..');
 const BASE_URL = 'http://127.0.0.1:8765/';
 const API = 'https://api.github.com/users/buildergarlic/repos**';
 const fixture = [
-  { name: 'mini-npu-simulator', description: 'MAC 연산 학습 프로젝트', language: 'Python', html_url: 'https://github.com/buildergarlic/mini-npu-simulator', stargazers_count: 2 },
+  { name: 'reading-shelf', description: '읽은 책을 정리하는 도구', language: 'Python', html_url: 'https://github.com/buildergarlic/reading-shelf', stargazers_count: 2 },
   { name: 'portfolio', description: 'Vanilla JavaScript portfolio', language: 'JavaScript', html_url: 'https://github.com/buildergarlic/portfolio', stargazers_count: 1 },
   { name: 'notes', description: null, language: null, html_url: 'https://github.com/buildergarlic/notes', stargazers_count: 0 }
 ];
@@ -225,7 +225,7 @@ const runAPIChecks = async () => {
       assert.equal(await page.locator('#repos article').count(), 3);
       await page.locator('#repoFilters button').filter({ hasText: /^Python$/ }).click();
       assert.equal(await page.locator('#repos article').count(), 1);
-      assert.match(await page.locator('#repos').innerText(), /mini-npu-simulator/);
+      assert.match(await page.locator('#repos').innerText(), /reading-shelf/);
       assert.equal(await page.locator('#repoFilters button[aria-pressed="true"]').evaluate(element => document.activeElement === element), true);
     } finally {
       await context.close();
