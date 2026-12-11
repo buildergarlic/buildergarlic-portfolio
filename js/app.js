@@ -14,6 +14,14 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character =>
   "'": '&#39;'
 }[character]));
 
+// 공개 포트폴리오에 소개할 프로젝트만 GitHub의 고유 번호로 선택합니다.
+const PORTFOLIO_PROJECTS = new Set([
+  317800267, 321737257, 321753664, 397962250,
+  1060263368, 1070916752, 1070979050, 1158318650,
+  1186310387, 1332710961, 1338764197, 1370907741,
+  1425937854, 1442967978, 1448272289, 1449804703,
+  1489896150,
+]);
 const GITHUB_USER = 'buildergarlic';
 const GITHUB_PROFILE = `https://github.com/${GITHUB_USER}`;
 const API_TIMEOUT_MS = 12000;
@@ -279,8 +287,10 @@ const loadRepos = async () => {
       throw new Error('GitHub 응답 형식이 올바르지 않습니다.');
     }
 
-    // 손상된 항목만 제외하여 정상적인 저장소는 계속 표시합니다.
-    state.repos = data.filter(repo => repo && typeof repo.name === 'string');
+    // 새 저장소가 만들어져도 전시 목록에는 자동으로 추가하지 않습니다.
+    state.repos = data.filter(repo => (
+      repo && typeof repo.name === 'string' && PORTFOLIO_PROJECTS.has(repo.id)
+    ));
     state.language = '전체';
     state.status = 'success';
   } catch (error) {

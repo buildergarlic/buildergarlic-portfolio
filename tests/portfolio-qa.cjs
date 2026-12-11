@@ -9,9 +9,10 @@ const ROOT = path.resolve(__dirname, '..');
 const BASE_URL = 'http://127.0.0.1:8765/';
 const API = 'https://api.github.com/users/buildergarlic/repos**';
 const fixture = [
-  { name: 'reading-shelf', description: '읽은 책을 정리하는 도구', language: 'Python', html_url: 'https://github.com/buildergarlic/reading-shelf', stargazers_count: 2 },
-  { name: 'portfolio', description: 'Vanilla JavaScript portfolio', language: 'JavaScript', html_url: 'https://github.com/buildergarlic/portfolio', stargazers_count: 1 },
-  { name: 'notes', description: null, language: null, html_url: 'https://github.com/buildergarlic/notes', stargazers_count: 0 }
+  { id: 1332710961, name: 'reading-shelf', description: '읽은 책을 정리하는 도구', language: 'Python', html_url: 'https://github.com/buildergarlic/reading-shelf', stargazers_count: 2 },
+  { id: 1489896150, name: 'portfolio', description: 'Vanilla JavaScript portfolio', language: 'JavaScript', html_url: 'https://github.com/buildergarlic/portfolio', stargazers_count: 1 },
+  { id: 1338764197, name: 'notes', description: null, language: null, html_url: 'https://github.com/buildergarlic/notes', stargazers_count: 0 },
+  { id: -1, name: 'unlisted-placeholder', description: null, language: 'Other' }
 ];
 const results = [];
 const runtimeErrors = [];
@@ -138,14 +139,21 @@ const runCoreChecks = async () => {
   await test('scroll: header at 60px, top button at 300px, return to top', async () => {
     const { context, page } = await boot();
     try {
-      await page.evaluate(() => scrollTo(0, 61));
+      // 초기 화면과 프로젝트 목록이 모두 자리 잡은 뒤 실제 스크롤 이벤트를 검사한다.
+      await waitForRepos(page);
+      await page.waitForLoadState('load');
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        window.scrollTo({ top: 61, behavior: 'instant' });
+      });
       await page.waitForFunction(() => document.querySelector('header').classList.contains('scrolled'));
       assert.equal(await page.locator('#top').isVisible(), false);
-      await page.evaluate(() => scrollTo(0, 301));
+      await page.evaluate(() => window.scrollTo({ top: 301, behavior: 'instant' }));
       await page.waitForFunction(() => document.querySelector('#top').hidden === false);
       assert.equal(await page.locator('#top').isVisible(), true);
       await page.locator('#top').click();
-      await page.waitForFunction(() => scrollY < 1 && document.querySelector('#top').hidden);
+      await page.waitForFunction(() => scrollY < 1 && document.querySelector('#top').hidden && !document.querySelector('header').classList.contains('scrolled'));
       assert.equal(await page.locator('header').evaluate(element => element.classList.contains('scrolled')), false);
     } finally {
       await context.close();
@@ -280,8 +288,8 @@ const runAPIChecks = async () => {
 
   await test('API malformed URL and HTML-looking content do not break or inject cards', async () => {
     const data = [
-      { name: '<img src=x onerror=alert(1)>', description: '<script>window.injected=true</script>', language: 'JavaScript', html_url: 'not a URL' },
-      { name: 'unsafe-link', description: 'URL protocol check', language: null, html_url: 'javascript:alert(1)' },
+      { id: 1070916752, name: '<img src=x onerror=alert(1)>', description: '<script>window.injected=true</script>', language: 'JavaScript', html_url: 'not a URL' },
+      { id: 1442967978, name: 'unsafe-link', description: 'URL protocol check', language: null, html_url: 'javascript:alert(1)' },
       null,
       {}
     ];
