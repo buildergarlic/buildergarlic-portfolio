@@ -146,7 +146,7 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 .about-layout { display: grid; gap: 2.2rem; }
 .about-art { padding: 1.5rem; background: var(--surface-alt); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 280px; position: relative; }
 .about-art::before { content: "BUILD / LEARN / SHARE"; position: absolute; left: .9rem; top: .7rem; font: .55rem var(--mono); letter-spacing: .08em; color: var(--muted); }
-.about-art img { width: 145px; height: 145px; border-radius: 50%; filter: grayscale(1); }
+.about-art img { width: 145px; height: 145px; border-radius: 50%; object-fit: cover; }
 .about-art p { font-size: 1.05rem; font-weight: 650; margin: 1rem 0 .4rem; }
 .about-art p span { font: .62rem var(--mono); margin-left: .8rem; color: var(--muted); }
 .about-caption { font: .53rem var(--mono); letter-spacing: .06em; color: var(--muted); }
