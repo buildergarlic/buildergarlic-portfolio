@@ -414,6 +414,8 @@ const runContentChecks = async () => {
       }
       const button = page.locator('#faq-tutoring .faq-copy');
       await button.click();
+      // 복사는 비동기로 끝나므로 버튼 문구가 바뀔 때까지 기다립니다.
+      await page.waitForFunction(() => /복사됨|주소를 복사/.test(document.querySelector('#faq-tutoring .faq-copy').textContent));
       assert.match(await button.innerText(), /복사됨|주소를 복사/);
       assert.match(await page.locator('#faq .faq-note').innerText(), /faq-tutoring/);
       assert.equal(await page.locator('#faq-tutoring details').evaluate(element => element.open), true);

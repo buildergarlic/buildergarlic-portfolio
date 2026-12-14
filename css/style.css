@@ -382,7 +382,15 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 /* 07. First screen, two tracks, and FAQ share links (2026-12 redesign).
    The plain-language pitch sits above the book runway so the first screen says
    what this person does before it shows the collection. */
-.hero-pitch{padding-block:clamp(1.8rem,4vw,3.2rem) clamp(1rem,2vw,1.8rem)}
+.hero-pitch{display:grid;grid-template-columns:1fr;gap:1.6rem;padding-block:clamp(1.8rem,4vw,3.2rem) clamp(1rem,2vw,1.8rem)}
+.hero-say{min-width:0}
+.hero-note{border-top:1px solid var(--line);padding-top:1.1rem;min-width:0}
+.hero-quote{margin:0;font:400 clamp(1.05rem,1.5vw,1.3rem)/1.6 var(--serif);letter-spacing:-.02em;color:var(--ink)}
+.hero-note-caption{margin:.7rem 0 0;font:.6rem/1.5 var(--mono);letter-spacing:.06em;color:var(--muted)}
+@media (min-width:1024px){
+  .hero-pitch{grid-template-columns:minmax(0,1.42fr) minmax(0,.58fr);column-gap:4.5rem;align-items:end}
+  .hero-note{border-top:0;border-left:1px solid var(--line);padding:0 0 .5rem 2rem;margin-bottom:.4rem}
+}
 .hero-pitch .eyebrow{color:var(--muted);font-size:.6rem;margin-bottom:1rem}
 .hero-pitch h1{font-size:clamp(2.35rem,6vw,4.4rem);font-weight:800;line-height:1.16;letter-spacing:-.06em;margin-bottom:1.1rem;overflow-wrap:anywhere}
 .hero-lead{max-width:44rem;font-size:clamp(.92rem,1.4vw,1.05rem);line-height:1.95;color:var(--muted);margin-bottom:1.5rem}
@@ -391,6 +399,10 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 .button.ghost{background:transparent;color:var(--ink)}
 .button.ghost:hover{background:var(--surface-alt);opacity:1}
 .hero-links{display:flex;flex-wrap:wrap;gap:.2rem 1.6rem;margin:1.3rem 0 0;font-size:.75rem}
+@media (max-width:600px){
+  .hero-actions{display:grid;grid-template-columns:1fr}
+  .hero-actions .button{width:100%}
+}
 .hero-links a{display:inline-flex;align-items:center;gap:.55rem;min-height:2.5rem;border-bottom:1px solid currentColor}
 .hero-links a:hover{gap:1rem}
 .runway-intro-title{font-size:.72rem;line-height:1.7;color:var(--muted);margin-bottom:.6rem;max-width:15rem}
