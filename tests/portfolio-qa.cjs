@@ -403,6 +403,38 @@ const runRunwayChecks = async () => {
   });
 };
 
+const runContentChecks = async () => {
+  await test('first screen, two tracks, and FAQ anchors with copy feedback', async () => {
+    const { context, page } = await boot();
+    try {
+      assert.match(await page.locator('#hero .hero-pitch').innerText(), /AI 날개/);
+      assert.equal(await page.locator('#tracks .track').count(), 2);
+      for (const id of ['faq-what', 'faq-tutoring', 'faq-outsourcing', 'faq-publishing', 'faq-builder']) {
+        assert.equal(await page.locator(`#${id}`).count(), 1, `FAQ anchor #${id}`);
+      }
+      const button = page.locator('#faq-tutoring .faq-copy');
+      await button.click();
+      assert.match(await button.innerText(), /복사됨|주소를 복사/);
+      assert.match(await page.locator('#faq .faq-note').innerText(), /faq-tutoring/);
+      assert.equal(await page.locator('#faq-tutoring details').evaluate(element => element.open), true);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test('FAQ link opens and highlights the question it points at', async () => {
+    const { context, page } = await boot({ width: 390, height: 844 });
+    try {
+      await page.goto(BASE_URL + '#faq-outsourcing', { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => document.querySelector('#faq-outsourcing details').open === true);
+      assert.equal(await page.locator('#faq-outsourcing').evaluate(element => element.classList.contains('is-highlighted')), true);
+      assert.equal(await page.locator('#faq-what details').evaluate(element => element.open), false);
+    } finally {
+      await context.close();
+    }
+  });
+};
+
 const captureScreenshots = async () => {
   const destination = path.join(ROOT, 'docs/images');
   await fs.mkdir(destination, { recursive: true });
@@ -434,6 +466,7 @@ const captureScreenshots = async () => {
     await runCoreChecks();
     await runAPIChecks();
     await runRunwayChecks();
+    await runContentChecks();
     await captureScreenshots();
   } catch (error) {
     results.push({ name: 'QA runner', status: 'FAIL', error: error.stack });

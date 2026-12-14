@@ -356,3 +356,70 @@ if ('IntersectionObserver' in window && !reducedMotion.matches) {
     observer.observe(heading);
   });
 }
+
+// 12. 자주 묻는 질문: 질문마다 바로 보낼 수 있는 링크를 복사합니다.
+// 그 주소로 들어오면 해당 질문을 펼치고 잠깐 강조합니다.
+const faqSection = $('#faq');
+if (faqSection) {
+  const faqStatus = faqSection.querySelector('.faq-note');
+  let highlightTimer = null;
+
+  const faqUrl = anchor => `${location.origin}${location.pathname}#${anchor}`;
+
+  const openFaqFromHash = () => {
+    const id = decodeURIComponent(location.hash.replace(/^#/, ''));
+    const item = id ? document.getElementById(id) : null;
+    if (!item || !item.classList.contains('faq-item')) return;
+    const details = item.querySelector('details');
+    if (details) details.open = true;
+    item.classList.add('is-highlighted');
+    item.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+    window.clearTimeout(highlightTimer);
+    highlightTimer = window.setTimeout(() => item.classList.remove('is-highlighted'), 2600);
+  };
+
+  // 클립보드가 거부되는 환경에서도 버튼 한 번으로 복사되도록 대체 경로를 둡니다.
+  const copyFaqText = async text => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const field = document.createElement('textarea');
+      field.className = 'faq-copy-field';
+      field.value = text;
+      field.setAttribute('readonly', '');
+      document.body.append(field);
+      field.select();
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+      field.remove();
+      return copied;
+    }
+  };
+
+  faqSection.querySelectorAll('.faq-copy').forEach(button => {
+    button.addEventListener('click', async () => {
+      const item = button.closest('.faq-item');
+      const details = item && item.querySelector('details');
+      if (details) details.open = true;
+      const url = faqUrl(button.dataset.anchor);
+      const copied = await copyFaqText(url);
+      button.textContent = copied ? '복사됨!' : '주소를 복사하세요';
+      button.classList.toggle('is-copied', copied);
+      faqStatus.textContent = copied
+        ? `링크를 복사했습니다: ${url}`
+        : `복사가 막혔습니다. 주소창의 주소를 복사해 주세요: ${url}`;
+      window.setTimeout(() => {
+        button.textContent = '링크 복사';
+        button.classList.remove('is-copied');
+      }, 2200);
+    });
+  });
+
+  window.addEventListener('hashchange', openFaqFromHash);
+  openFaqFromHash();
+}
