@@ -1,15 +1,20 @@
-/* 01. Shared design tokens. The stage is intentionally a continuous white space. */
+/* 01. 사이트 전체에서 공유하는 색상, 글꼴, 여백 */
 :root {
+  /* 본문은 --bg와 --ink, 카드와 스크롤한 헤더는 --surface와 --line을 함께 씁니다. */
   --bg: #fff; --ink: #171717; --muted: #6a6a67;
   --surface: #fafaf8; --surface-alt: #f3f3ef; --line: #deded8;
+  /* 문의 버튼과 선택한 텍스트는 강조 배경과 그 위의 글자색을 한 쌍으로 씁니다. */
   --accent: #d6f36b; --accent-ink: #252d0d;
   --stage: #fff; --stage-light: #fafaf9;
   --shadow: 0 16px 32px rgb(0 0 0 / 5%);
+  /* 기본 본문은 --font, 로고와 인용문은 --serif, 짧은 분류 표시는 --mono를 씁니다. */
   --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
   --serif: "Bodoni Moda", "Noto Serif KR", Georgia, serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  /* --gutter는 본문과 탐색 줄의 좌우 여백입니다. 화면이 넓어지면 두 곳을 함께 늘립니다. */
   --space: 1rem; --gutter: 1.25rem; color-scheme: light;
 }
+/* 다크 모드에서는 색과 그림자만 바꾸고 글꼴과 간격은 기본값을 유지합니다. */
 [data-theme="dark"] {
   --bg: #161616; --ink: #f5f4ef; --muted: #b3b3ab;
   --surface: #20201f; --surface-alt: #242423; --line: #3d3d39;
@@ -169,12 +174,13 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 .metrics p { font-size: .67rem; margin: .7rem 0 .3rem; }
 .metrics small { display: block; font-size: .52rem; line-height: 1.55; color: var(--muted); }
 .work-section { background: var(--surface-alt); border-block: 1px solid var(--line); }
-/* Flexbox는 주축 하나를 따라 너비가 다른 버튼을 놓고, 줄마다 독립적으로 정렬합니다. */
+/* 버튼은 글자 수에 맞춰 줄마다 독립적으로 놓으므로 1차원 Flexbox를 씁니다.
+   반면 카드는 다음 줄도 같은 열에 맞춰야 하므로 아래 .cards에서 2차원 Grid를 씁니다. */
 .filters { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-bottom: 1.5rem; }
 .filters button { border: 1px solid var(--line); border-radius: 50px; padding: .4rem .95rem; font-size: .73rem; transition: background .2s, border-color .2s; }
 .filters button:hover { background: var(--surface); }
 .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-/* Grid는 행과 열을 공유하는 2차원 격자라서 다음 줄의 카드도 같은 열에 맞춰집니다. */
+/* 카드 영역이 255px보다 좁아져도 열의 최소 너비가 영역을 넘지 않게 합니다. */
 .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,255px),1fr)); gap: 1rem; }
 .cards article { background: var(--surface); border: 1px solid var(--line); padding: 1.6rem; box-shadow: var(--shadow); transition: transform .25s, box-shadow .25s; min-width: 0; }
 .cards article:hover { transform: translateY(-5px); box-shadow: 0 18px 40px rgb(0 0 0 / 9%); }
@@ -247,8 +253,9 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s, transform .6s; }
 .reveal.visible { opacity: 1; transform: none; }
 
-/* 06. Tablet and desktop — mobile first */
-/* 좁은 화면의 기본 배치를 공통 진입점으로 두고, 공간이 늘어날 때 필요한 규칙만 추가합니다. */
+/* 06. 모바일 퍼스트: 작은 화면의 기본 배치에서 시작해 공간이 늘어날 때 필요한 규칙만 추가합니다.
+   같은 HTML과 CSS로 첫 배치를 정하므로 화면 너비를 재는 JS가 실행될 때까지 기다릴 필요가 없습니다. */
+/* 768px부터 탐색을 한 줄에 놓고, 문의 안내와 폼을 나란히 읽을 수 있도록 두 열로 나눕니다. */
 @media (min-width: 768px) {
   :root { --gutter: 2rem; }
   .navigation { min-height: 86px; padding-block: 0; flex-wrap: nowrap; }
@@ -314,6 +321,7 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
   .contact-layout { grid-template-columns: 1fr 1fr; gap: 4rem; }
   .contact-form { padding-top: .25rem; }
 }
+/* 1024px부터 상단에 CONTACT 링크를 추가하고 넓어진 본문의 좌우 여백을 키웁니다. */
 @media (min-width: 1024px) {
   :root { --gutter: 2.5rem; }
   .navigation { min-height: 96px; }
@@ -389,6 +397,7 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
   .form-field { margin-bottom: 1.1rem; }
   .site-footer { padding-block: 2.7rem; }
 }
+/* 모션 감소를 선택한 방문자에게는 이동과 전환 효과 없이 제목과 내용을 바로 보여 줍니다. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
   .reveal { opacity: 1; transform: none; }
@@ -402,6 +411,7 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 .hero-note{border-top:1px solid var(--line);padding-top:1.1rem;min-width:0}
 .hero-quote{margin:0;font:400 clamp(1.05rem,1.5vw,1.3rem)/1.6 var(--serif);letter-spacing:-.02em;color:var(--ink)}
 .hero-note-caption{margin:.7rem 0 0;font:.6rem/1.5 var(--mono);letter-spacing:.06em;color:var(--muted)}
+/* 1024px부터 긴 소개 문구의 오른쪽에 인용문을 별도 열로 배치합니다. */
 @media (min-width:1024px){
   .hero-pitch{grid-template-columns:minmax(0,1.42fr) minmax(0,.58fr);column-gap:4.5rem;align-items:end}
   .hero-note{border-top:0;border-left:1px solid var(--line);padding:0 0 .5rem 2rem;margin-bottom:.4rem}
@@ -417,6 +427,7 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 .button.ghost{background:transparent;color:var(--ink)}
 .button.ghost:hover{background:var(--surface-alt);opacity:1}
 .hero-links{display:flex;flex-wrap:wrap;gap:.2rem 1.6rem;margin:1.3rem 0 0;font-size:.75rem}
+/* 600px 이하에서는 긴 버튼 문구가 좁아지지 않도록 버튼마다 한 줄 전체를 씁니다. */
 @media (max-width:600px){
   .hero-actions{display:grid;grid-template-columns:1fr}
   .hero-actions .button{width:100%}
@@ -424,6 +435,7 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 .hero-links a{display:inline-flex;align-items:center;gap:.55rem;min-height:2.5rem;border-bottom:1px solid currentColor}
 .hero-links a:hover{gap:1rem}
 .runway-intro-title{font-size:.72rem;line-height:1.7;color:var(--muted);margin-bottom:.6rem;max-width:15rem}
+/* 768px부터 책 표지 전시 높이를 화면에 맞추되, 너무 작거나 커지지 않게 제한합니다. */
 @media (min-width:768px){.hero .runway{height:clamp(560px,74svh,820px);min-height:560px}}
 
 /* Two tracks */
@@ -445,6 +457,7 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 .track-builder .button{background:var(--bg);color:var(--ink);border-color:var(--bg)}
 .track-builder .button.ghost{background:transparent;color:var(--bg);border-color:rgba(128,128,128,.7)}
 .track-builder .text-link{color:var(--bg)}
+/* 768px부터 교육·상담과 빌더 교류 안내를 같은 너비의 두 열로 나눠 비교하기 쉽게 합니다. */
 @media (min-width:768px){.track-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}}
 
 /* FAQ with a copyable direct link per question */
@@ -462,6 +475,7 @@ h2 { font-size: clamp(2.15rem, 4vw, 3.8rem); font-weight: 720; }
 .faq-copy:hover,.faq-copy.is-copied{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .faq-note{margin:1rem 0 0;font-size:.75rem;line-height:1.7;color:var(--muted);min-height:1.5em;overflow-wrap:anywhere}
 .faq-copy-field{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none}
+/* 768px부터 FAQ 글자와 복사 버튼을 키우는 만큼 오른쪽 여백을 확보해 겹침을 막습니다. */
 @media (min-width:768px){
   .faq-item summary{padding:1.2rem 8rem 1.2rem 1.8rem}
   .faq-answer{padding:0 8rem 1.4rem 1.8rem}

@@ -1,6 +1,7 @@
 /*
  * BuilderGarlic 포트폴리오 — 외부 라이브러리 없는 JavaScript
  * 핵심 흐름: 사용자 이벤트 → state 변경 → render 함수 → DOM 업데이트
+ * 예: 언어 버튼 클릭 → bindFilter의 onSelect → state.language 변경 → renderRepos()로 버튼·개수·카드 갱신
  */
 
 // 1. DOM 선택 도우미와 외부 데이터의 HTML 문자 처리
@@ -83,7 +84,8 @@ const works = [
 ];
 
 // 3. 상태를 한곳에서 관리해 선택 표시, 카드 수, 목록이 같은 데이터를 기준으로 갱신되게 합니다.
-// 이벤트로 값이 바뀌면 해당 영역의 render 함수만 호출해 다른 영역의 DOM과 초점을 유지합니다.
+// 상태별 갱신 범위: theme → renderTheme(), menuOpen → renderMenu(), work → renderWorks(), language 또는 repos → renderRepos()
+// 같은 필터를 다시 누르면 갱신을 건너뛰고, 새 목록이 도착하면 언어가 같아도 카드를 다시 그립니다.
 const state = {
   theme: systemTheme.matches ? 'dark' : 'light',
   followsSystemTheme: true,
@@ -94,7 +96,7 @@ const state = {
   form: {}
 };
 
-// 저장소 접근이 제한되어도 사이트와 테마 토글은 계속 동작합니다.
+// 초기 로드: 시스템 테마로 시작하되 저장된 선택이 light 또는 dark일 때만 시스템 추적을 끕니다.
 try {
   const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
   if (savedTheme === 'light' || savedTheme === 'dark') {
@@ -113,13 +115,14 @@ const renderTheme = () => {
   $('#theme').setAttribute('aria-label', isDark ? '라이트 모드로 전환' : '다크 모드로 전환');
 };
 
-// 직접 선택하기 전까지만 시스템 변경을 즉시 반영하고, 자동 감지 값은 저장하지 않습니다.
+// 자동 전환: 직접 고른 테마가 없을 때만 시스템 변경을 반영하고, 자동 감지 값은 저장하지 않습니다.
 systemTheme.addEventListener('change', event => {
   if (!state.followsSystemTheme) return;
   state.theme = event.matches ? 'dark' : 'light';
   renderTheme();
 });
 
+// 수동 전환: 저장에 실패해도 현재 탭에서 사용자의 선택을 지키기 위해 먼저 시스템 추적을 끕니다.
 $('#theme').addEventListener('click', () => {
   state.followsSystemTheme = false;
   state.theme = state.theme === 'dark' ? 'light' : 'dark';
@@ -184,10 +187,11 @@ $('#timeline').innerHTML = career.map(([period, title, description]) => `
   </article>
 `).join('');
 
-// 버튼은 렌더링마다 교체되므로 고정된 부모에 클릭 이벤트를 위임합니다.
+// 교체되는 버튼 대신 고정된 #workFilters(작업 분야)와 #repoFilters(저장소 언어)에 클릭을 위임합니다.
 // 렌더 함수 밖에서 필터 그룹마다 한 번만 등록해 리스너 중복 실행을 막습니다.
 const bindFilter = (container, onSelect) => {
   container.addEventListener('click', event => {
+    // 버튼 안쪽을 눌러도 해당 그룹의 버튼만 찾고, 버튼 사이의 빈 공간은 무시합니다.
     const button = event.target.closest('button');
     if (button && container.contains(button)) onSelect(button.value);
   });
@@ -256,9 +260,11 @@ const getSafeRepositoryURL = value => {
 // 9. 필터 결과를 state에 따로 저장하지 않고 같은 배열에서 개수와 카드를 계산합니다.
 const renderRepos = () => {
   const { repos, language } = state;
+  // 전체 목록에서 언어 버튼을 만들기 때문에 필터를 바꿔도 다른 언어를 다시 선택할 수 있습니다.
   const languages = ['전체', ...new Set(repos.map(repo => repo.language || '기타'))];
   renderFilters($('#repoFilters'), languages, language);
 
+  // 원본은 유지하고, 선택에 맞는 항목만 추려서 개수와 카드 생성에 함께 사용합니다.
   const visibleRepos = repos.filter(repo => (
     language === '전체' || (repo.language || '기타') === language
   ));
@@ -266,6 +272,7 @@ const renderRepos = () => {
     ? `${visibleRepos.length}개 프로젝트`
     : '표시할 프로젝트가 없습니다';
 
+  // 저장소 하나를 카드 하나로 바꾸고 join으로 합쳐 목록을 한 번에 교체합니다.
   $('#repos').innerHTML = visibleRepos.map(({
     name, description, language: repositoryLanguage, html_url, stargazers_count
   }) => `
@@ -288,6 +295,7 @@ bindFilter($('#repoFilters'), value => {
 const repoNotice = $('#repoNotice');
 const retryRepos = $('#retryRepos');
 const refreshRepos = async () => {
+  // 요청 시작: 기존 카드를 유지하고 전체 페이지 조회에 하나의 시간 제한을 적용합니다.
   retryRepos.hidden = true;
   $('#repos').setAttribute('aria-busy', 'true');
   repoNotice.textContent = '최신 프로젝트 로딩 중…';
@@ -295,11 +303,13 @@ const refreshRepos = async () => {
   const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   const projects = new Map();
   try {
+    // 부분 응답은 임시 Map에만 모읍니다. 뒤쪽 페이지에서 실패해도 기존 목록을 잃지 않습니다.
     for (let page = 1; ; page++) {
       const response = await fetch(
         `https://api.github.com/users/${GITHUB_USER}/repos?per_page=100&sort=updated&type=owner&page=${page}`,
         { signal: controller.signal, credentials: 'omit' }
       );
+      // fetch는 403이나 500도 응답으로 돌려주므로 JSON을 읽기 전에 HTTP 성공 여부를 검사합니다.
       if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
       const data = await response.json();
       if (!Array.isArray(data)) throw new TypeError('저장소 목록 형식 오류');
@@ -308,7 +318,7 @@ const refreshRepos = async () => {
       }
       if (data.length < 100) break;
     }
-    // 모든 페이지가 성공한 뒤에만 목록을 교체하고, 사라진 언어가 선택된 채 남지 않게 합니다.
+    // 성공: 빈 배열도 정상 결과입니다. 새 목록에 선택한 언어가 없으면 '전체'로 돌아갑니다.
     state.repos = [...projects.values()];
     if (!state.repos.some(repo => (repo.language || '기타') === state.language)) {
       state.language = '전체';
@@ -316,9 +326,11 @@ const refreshRepos = async () => {
     renderRepos();
     repoNotice.textContent = '';
   } catch {
+    // 실패: 기존 필터와 카드를 그대로 두고 오류 안내와 재시도 버튼만 표시합니다.
     repoNotice.textContent = '최신 프로젝트를 불러올 수 없습니다. 저장된 목록을 표시합니다.';
     retryRepos.hidden = false;
   } finally {
+    // 성공과 실패에 공통으로 필요한 정리만 수행해 오류 안내를 지우지 않습니다.
     clearTimeout(timeout);
     $('#repos').setAttribute('aria-busy', 'false');
   }
@@ -404,7 +416,7 @@ contactForm.addEventListener('submit', async event => {
   }
 });
 
-// 11. 제목이 20% 이상 보이면 한 번 나타나는 효과를 적용합니다.
+// 11. 화면에 들어온 제목에 한 번만 등장 효과를 적용하고 관찰을 끝냅니다.
 // 모션 감소 설정이나 IntersectionObserver 미지원 시에도 내용은 그대로 보입니다.
 if ('IntersectionObserver' in window && !reducedMotion.matches) {
   const observer = new IntersectionObserver(entries => {
