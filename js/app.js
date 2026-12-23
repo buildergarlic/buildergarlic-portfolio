@@ -333,11 +333,6 @@ const contactForm = $('.contact-form');
 const sendButton = contactForm.querySelector('.form-submit');
 const formStatus = $('#formStatus');
 contactForm.noValidate = true;
-const usesFormspree = () => contactForm.action.startsWith('https://formspree.io/f/');
-if (usesFormspree()) {
-  sendButton.textContent = '문의 보내기 ↗';
-  $('#form-note').textContent = '이름, 이메일, 문의 내용은 답변을 위해 Formspree를 통해 전달됩니다. 민감한 정보는 적지 마세요.';
-}
 const fields = ['name', 'email', 'message'];
 const validate = id => {
   const field = $(`#${id}`);
@@ -379,14 +374,6 @@ contactForm.addEventListener('submit', async event => {
   }
 
   const data = Object.fromEntries(fields.map(id => [id, $(`#${id}`).value.trim()]));
-  if (!usesFormspree()) {
-    // 수신처를 활성화하기 전에는 메일 앱에서 작성자가 직접 전송합니다.
-    const body = `이름: ${data.name}\r\n회신 이메일: ${data.email}\r\n\r\n${data.message}`;
-    formStatus.textContent = '메일 앱에서 보내기를 눌러 주세요. 앱이 열리지 않으면 표시된 이메일 주소로 직접 보내 주세요.';
-    location.href = `${$('.contact-email').href}?subject=${encodeURIComponent('포트폴리오 문의')}&body=${encodeURIComponent(body)}`;
-    return;
-  }
-
   sendButton.disabled = true;
   fields.forEach(id => { $(`#${id}`).readOnly = true; });
   formStatus.textContent = '문의를 보내는 중입니다…';

@@ -269,9 +269,11 @@ const runCoreChecks = async () => {
       await route.fulfill({ json: { ok: true } });
     });
     try {
-      await page.locator('.contact-form').evaluate(form => {
-        if (form.action.startsWith('mailto:')) form.action = 'https://formspree.io/f/qa-test';
-      });
+      const form = page.locator('.contact-form');
+      const endpoint = await form.getAttribute('action');
+      assert.match(endpoint, /^https:\/\/formspree\.io\/f\/[a-z0-9]+$/i);
+      assert.equal(await form.getAttribute('method'), 'post');
+      assert.match(await page.locator('.form-submit').innerText(), /문의 보내기/);
       const initialURL = page.url();
       await page.locator('form button[type="submit"]').click();
       for (const id of ['name', 'email', 'message']) {
@@ -288,6 +290,7 @@ const runCoreChecks = async () => {
       const sent = page.waitForRequest(FORM, { timeout: 3000 });
       await page.locator('form button[type="submit"]').click();
       const request = await sent;
+      assert.equal(request.url(), endpoint);
       assert.equal(request.method(), 'POST');
       assert.deepEqual(request.postDataJSON(), {
         name: '테스트 방문자', email: 'visitor@example.com', message: '입력 검증을 위한 테스트 메시지입니다.'
@@ -310,7 +313,7 @@ const runCoreChecks = async () => {
     const { context, page } = await boot();
     try {
       await page.route(FORM, route => route.fulfill({ status: 429, json: { error: 'rate limited' } }));
-      await page.locator('form').evaluate(form => { form.action = 'https://formspree.io/f/qa-test'; });
+      assert.match(await page.locator('form').getAttribute('action'), /^https:\/\/formspree\.io\/f\/[a-z0-9]+$/i);
       await page.locator('#name').fill('테스트');
       await page.locator('#email').fill('test@example.com');
       await page.locator('#message').fill('보존할 문의 내용');
