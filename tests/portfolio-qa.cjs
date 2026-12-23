@@ -8,6 +8,7 @@ const http = require('node:http');
 const ROOT = path.resolve(__dirname, '..');
 const BASE_URL = 'http://127.0.0.1:8765/';
 const API = 'https://api.github.com/users/buildergarlic/repos**';
+const FORM = 'https://formspree.io/f/*';
 const fixture = [
   { id: 1332710961, name: 'reading-shelf', description: '읽은 책을 정리하는 도구', language: 'Python', html_url: 'https://github.com/buildergarlic/reading-shelf', stargazers_count: 2 },
   { id: 2500000001, name: 'portfolio', description: 'Vanilla JavaScript portfolio', language: 'JavaScript', html_url: 'https://github.com/buildergarlic/portfolio', stargazers_count: 1 },
@@ -167,6 +168,37 @@ const runCoreChecks = async () => {
     }
   });
 
+  await test('theme: live system changes stop overriding a manual choice, even after reload', async () => {
+    const { context, page } = await boot({ colorScheme: 'light' });
+    const changeSystemTheme = async colorScheme => {
+      // Wait for the media query event, not just the emulation command.
+      await page.evaluate(() => {
+        window.schemeChanged = false;
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          window.schemeChanged = true;
+        }, { once: true });
+      });
+      await page.emulateMedia({ colorScheme });
+      await page.waitForFunction(() => window.schemeChanged);
+    };
+    try {
+      await changeSystemTheme('dark');
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+      assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.evaluate(() => localStorage.getItem('buildergarlic-portfolio:theme')), null);
+      await changeSystemTheme('light');
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+      await page.locator('#theme').click();
+      for (const reload of [false, true]) {
+        if (reload) await page.reload({ waitUntil: 'domcontentloaded' });
+        await changeSystemTheme('dark');
+        await changeSystemTheme('light');
+        assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+        assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'true');
+      }
+    } finally { await context.close(); }
+  });
+
   await test('scroll: header at 60px, top button at 300px, return to top', async () => {
     const { context, page } = await boot();
     try {
@@ -206,14 +238,40 @@ const runCoreChecks = async () => {
     }
   });
 
-  await test('contact form: empty, malformed email, valid values, no actual transmission', async () => {
+  await test('Hero types the heading once while keeping its accessible name', async () => {
+    const { context, page } = await boot({ motion: 'no-preference' });
+    try {
+      const title = page.locator('#hero-title');
+      const full = '내 업무에 AI 날개를 달아 드립니다.';
+      const partial = (await title.innerText()).replace(/\s+/g, ' ');
+      assert.ok(partial.length > 0 && partial.length < full.length && full.startsWith(partial));
+      assert.equal(await page.getByRole('heading', { level: 1, name: full }).count(), 1);
+      await page.waitForFunction(text => document.querySelector('#hero-title').innerText.replace(/\s+/g, ' ') === text, full);
+      assert.equal(await title.locator('br').count(), 2);
+    } finally { await context.close(); }
+  });
+
+  await test('Hero shows the full heading immediately with reduced motion', async () => {
+    const { context, page } = await boot({ motion: 'reduce' });
+    try {
+      assert.equal((await page.locator('#hero-title').innerText()).replace(/\s+/g, ' '), '내 업무에 AI 날개를 달아 드립니다.');
+    } finally { await context.close(); }
+  });
+
+  await test('contact form blocks invalid input and sends one valid submission to Formspree', async () => {
     const { context, page } = await boot();
-    const submittedRequests = [];
-    page.on('request', request => {
-      if (request.method() !== 'GET') submittedRequests.push({ method: request.method(), url: request.url() });
+    const requests = [];
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route(FORM, async route => {
+      requests.push(route.request());
+      await gate;
+      await route.fulfill({ json: { ok: true } });
     });
     try {
-      assert.match(await page.locator('#contact').innerText(), /실제.*전송|전송.*않/);
+      await page.locator('.contact-form').evaluate(form => {
+        if (form.action.startsWith('mailto:')) form.action = 'https://formspree.io/f/qa-test';
+      });
       const initialURL = page.url();
       await page.locator('form button[type="submit"]').click();
       for (const id of ['name', 'email', 'message']) {
@@ -225,15 +283,42 @@ const runCoreChecks = async () => {
       await page.locator('#message').fill('입력 검증을 위한 테스트 메시지입니다.');
       await page.locator('form button[type="submit"]').click();
       assert.match(await page.locator('#email-error').innerText(), /이메일/);
+      assert.equal(requests.length, 0);
       await page.locator('#email').fill('visitor@example.com');
+      const sent = page.waitForRequest(FORM, { timeout: 3000 });
       await page.locator('form button[type="submit"]').click();
-      assert.match(await page.locator('#formStatus').innerText(), /검증 완료/);
-      assert.match(await page.locator('#formStatus').innerText(), /전송하지/);
+      const request = await sent;
+      assert.equal(request.method(), 'POST');
+      assert.deepEqual(request.postDataJSON(), {
+        name: '테스트 방문자', email: 'visitor@example.com', message: '입력 검증을 위한 테스트 메시지입니다.'
+      });
+      assert.equal(await page.locator('.form-submit').isDisabled(), true);
+      await page.locator('form').evaluate(form => form.requestSubmit());
+      release();
+      await page.waitForFunction(() => !document.querySelector('.form-submit').disabled);
+      assert.equal(requests.length, 1);
+      assert.match(await page.locator('#formStatus').innerText(), /접수되었습니다/);
+      assert.equal(await page.locator('#message').inputValue(), '');
       assert.equal(page.url(), initialURL);
-      assert.deepEqual(submittedRequests, []);
     } finally {
+      release();
       await context.close();
     }
+  });
+
+  await test('Formspree failure keeps the message for retry and never claims success', async () => {
+    const { context, page } = await boot();
+    try {
+      await page.route(FORM, route => route.fulfill({ status: 429, json: { error: 'rate limited' } }));
+      await page.locator('form').evaluate(form => { form.action = 'https://formspree.io/f/qa-test'; });
+      await page.locator('#name').fill('테스트');
+      await page.locator('#email').fill('test@example.com');
+      await page.locator('#message').fill('보존할 문의 내용');
+      await page.locator('.form-submit').click();
+      await page.waitForFunction(() => !document.querySelector('.form-submit').disabled);
+      assert.match(await page.locator('#formStatus').innerText(), /잠시 후/);
+      assert.equal(await page.locator('#message').inputValue(), '보존할 문의 내용');
+    } finally { await context.close(); }
   });
 };
 

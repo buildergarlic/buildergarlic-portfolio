@@ -86,6 +86,7 @@ const works = [
 // 이벤트로 값이 바뀌면 해당 영역의 render 함수만 호출해 다른 영역의 DOM과 초점을 유지합니다.
 const state = {
   theme: systemTheme.matches ? 'dark' : 'light',
+  followsSystemTheme: true,
   menuOpen: false,
   work: '전체',
   language: '전체',
@@ -98,6 +99,7 @@ try {
   const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
   if (savedTheme === 'light' || savedTheme === 'dark') {
     state.theme = savedTheme;
+    state.followsSystemTheme = false;
   }
 } catch {
   // 저장된 설정을 읽을 수 없으면 위에서 정한 시스템 테마를 사용합니다.
@@ -111,7 +113,15 @@ const renderTheme = () => {
   $('#theme').setAttribute('aria-label', isDark ? '라이트 모드로 전환' : '다크 모드로 전환');
 };
 
+// 직접 선택하기 전까지만 시스템 변경을 즉시 반영하고, 자동 감지 값은 저장하지 않습니다.
+systemTheme.addEventListener('change', event => {
+  if (!state.followsSystemTheme) return;
+  state.theme = event.matches ? 'dark' : 'light';
+  renderTheme();
+});
+
 $('#theme').addEventListener('click', () => {
+  state.followsSystemTheme = false;
   state.theme = state.theme === 'dark' ? 'light' : 'dark';
   try {
     localStorage.setItem(THEME_STORAGE_KEY, state.theme);
@@ -318,8 +328,16 @@ retryRepos.addEventListener('click', refreshRepos);
 renderRepos();
 refreshRepos();
 
-// 10. 폼: input/submit → 유효성 상태 변경 → 필드 가까이에 오류 표시
-// 실제 메시지 전송 기능은 없습니다. 입력 내용을 외부로 보내거나 저장하지 않습니다.
+// 10. 문의: 입력 검증 → Formspree 접수 확인 → 성공한 경우에만 초기화합니다.
+const contactForm = $('.contact-form');
+const sendButton = contactForm.querySelector('.form-submit');
+const formStatus = $('#formStatus');
+contactForm.noValidate = true;
+const usesFormspree = () => contactForm.action.startsWith('https://formspree.io/f/');
+if (usesFormspree()) {
+  sendButton.textContent = '문의 보내기 ↗';
+  $('#form-note').textContent = '이름, 이메일, 문의 내용은 답변을 위해 Formspree를 통해 전달됩니다. 민감한 정보는 적지 마세요.';
+}
 const fields = ['name', 'email', 'message'];
 const validate = id => {
   const field = $(`#${id}`);
@@ -343,21 +361,59 @@ const validate = id => {
 fields.forEach(id => {
   $(`#${id}`).addEventListener('input', () => {
     validate(id);
-    $('#formStatus').textContent = '';
+    formStatus.textContent = '';
   });
 });
 
-$('form').addEventListener('submit', event => {
+contactForm.addEventListener('submit', async event => {
   event.preventDefault();
+  if (sendButton.disabled) return;
   // map으로 모든 필드를 먼저 검사합니다. 첫 실패에서 검사를 중단하지 않습니다.
   const isValid = fields.map(validate).every(Boolean);
-  $('#formStatus').textContent = isValid
-    ? '입력 검증 완료. 이 데모는 실제 이메일을 전송하지 않습니다.'
-    : '입력 내용을 확인하세요.';
-
+  formStatus.dataset.error = String(!isValid);
   if (!isValid) {
+    formStatus.textContent = '입력 내용을 확인하세요.';
     const firstInvalidField = fields.find(id => state.form[id]);
     $(`#${firstInvalidField}`).focus();
+    return;
+  }
+
+  const data = Object.fromEntries(fields.map(id => [id, $(`#${id}`).value.trim()]));
+  if (!usesFormspree()) {
+    // 수신처를 활성화하기 전에는 메일 앱에서 작성자가 직접 전송합니다.
+    const body = `이름: ${data.name}\r\n회신 이메일: ${data.email}\r\n\r\n${data.message}`;
+    formStatus.textContent = '메일 앱에서 보내기를 눌러 주세요. 앱이 열리지 않으면 표시된 이메일 주소로 직접 보내 주세요.';
+    location.href = `${$('.contact-email').href}?subject=${encodeURIComponent('포트폴리오 문의')}&body=${encodeURIComponent(body)}`;
+    return;
+  }
+
+  sendButton.disabled = true;
+  fields.forEach(id => { $(`#${id}`).readOnly = true; });
+  formStatus.textContent = '문의를 보내는 중입니다…';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+  try {
+    const response = await fetch(contactForm.action, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: new URLSearchParams(data),
+      signal: controller.signal
+    });
+    if (response.status === 429) {
+      formStatus.dataset.error = 'true';
+      formStatus.textContent = '요청이 많습니다. 잠시 후 다시 보내 주세요.';
+      return;
+    }
+    if (!response.ok || !(await response.json()).ok) throw new Error('Formspree submission failed');
+    contactForm.reset();
+    formStatus.textContent = '문의가 접수되었습니다. 감사합니다.';
+  } catch {
+    formStatus.dataset.error = 'true';
+    formStatus.textContent = '접수를 확인하지 못했습니다. 다시 시도하거나 이메일로 문의해 주세요.';
+  } finally {
+    clearTimeout(timeout);
+    fields.forEach(id => { $(`#${id}`).readOnly = false; });
+    sendButton.disabled = false;
   }
 });
 
