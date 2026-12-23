@@ -88,6 +88,32 @@ const checkResponsive = async width => {
 };
 
 const runCoreChecks = async () => {
+  await test('external styles.css supplies layout and profile styles without inline CSS', async () => {
+    const { context, page } = await boot();
+    try {
+      assert.equal(await page.locator('link[href="styles.css"]').evaluate(link => Boolean(link.sheet)), true);
+      assert.equal(await page.locator('style, script:not([src])').count(), 0);
+      assert.equal(await page.locator('.navigation').evaluate(el => getComputedStyle(el).display), 'flex');
+      assert.equal(await page.locator('#repos').evaluate(el => getComputedStyle(el).display), 'grid');
+      assert.equal(await page.locator('.profile-secret').evaluate(el => getComputedStyle(el).position), 'absolute');
+    } finally { await context.close(); }
+  });
+
+  await test('landmarks and keyboard skip link lead to the main content', async () => {
+    const { context, page } = await boot();
+    try {
+      assert.equal(await page.getByRole('banner').count(), 1);
+      assert.equal(await page.getByRole('navigation', { name: '주 메뉴' }).count(), 1);
+      assert.equal(await page.getByRole('contentinfo').count(), 1);
+      const main = page.getByRole('main');
+      assert.equal(await main.getByRole('region', { name: /코드로 남기는 실험/ }).count(), 1);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await page.waitForURL(BASE_URL + '#main-content');
+      assert.equal(await main.evaluate(el => document.activeElement === el), true);
+    } finally { await context.close(); }
+  });
+
   for (const width of [360, 768, 1440]) {
     await test(`responsive ${width}px: no horizontal overflow`, () => checkResponsive(width));
   }
@@ -222,6 +248,7 @@ const runAPIChecks = async () => {
     try {
       assert.equal(await page.locator('#repos article').count(), 16);
       assert.equal(await page.locator('#repos').getAttribute('aria-busy'), 'true');
+      assert.match(await page.locator('#repoNotice').innerText(), /로딩 중/);
       release();
       await waitForRepos(page);
       assert.equal(await page.locator('#repos article').count(), 3);
@@ -239,10 +266,23 @@ const runAPIChecks = async () => {
       await page.locator('#repoFilters button').filter({ hasText: /^Python$/ }).click();
       assert.equal(await page.locator('#repos article').count(), 1);
       assert.match(await page.locator('#repos').innerText(), /reading-shelf/);
+      assert.equal(await page.locator('#status').innerText(), '1개 프로젝트');
       assert.equal(await page.locator('#repoFilters button[aria-pressed="true"]').evaluate(element => document.activeElement === element), true);
     } finally {
       await context.close();
     }
+  });
+
+  await test('reselecting the active filter does not replace existing cards', async () => {
+    const { context, page } = await boot();
+    try {
+      await waitForRepos(page);
+      for (const [filters, cards] of [['#workFilters', '#works'], ['#repoFilters', '#repos']]) {
+        const card = await page.locator(cards + ' article').first().elementHandle();
+        await page.locator(filters + ' button[aria-pressed="true"]').click();
+        assert.equal(await card.evaluate(el => el.isConnected), true, filters);
+      }
+    } finally { await context.close(); }
   });
 
   await test('API empty response displays the empty state', async () => {
@@ -256,19 +296,39 @@ const runAPIChecks = async () => {
     }
   });
 
-  for (const status of [403, 429, 500, 'offline']) {
+  for (const status of [403, 429, 500, 'offline', 'invalid payload']) {
     await test('Snapshot and filters survive ' + status, async () => {
       const { context, page } = await boot({ responder: route => status === 'offline'
-        ? route.abort('failed') : route.fulfill({ status, body: '{}' }) });
+        ? route.abort('failed') : route.fulfill({ status: status === 'invalid payload' ? 200 : status, json: {} }) });
       try {
         await waitForRepos(page);
         assert.deepEqual(await page.locator('#repos h3').allTextContents(), ["sangmung_ani_project","swa-rocket-project","my-quiz-game","policy-effect-analytics-agent","suseoro","ginuni","synopsis-to-scenario","opendataloader-pdf","stock_invest_game","nadia-shoe-game","devtime","whisper.cpp","WebCrawler","movie_app_2019","lec_board-app","lecture_javascript"]);
         assert.equal(await page.locator('#status').innerText(), '16개 프로젝트');
+        assert.equal(await page.locator('#repoNotice').isVisible(), true);
+        assert.match(await page.locator('#repoNotice').innerText(), /프로젝트를 불러올 수 없습니다/);
         await page.locator('#repoFilters button').filter({ hasText: /^Python$/ }).click();
         assert.equal(await page.locator('#repos article').count(), 4);
+        assert.match(await page.locator('#repoNotice').innerText(), /저장된 목록/);
+        assert.equal(await page.locator('#retryRepos').isVisible(), true);
       } finally { await context.close(); }
     });
   }
+
+  await test('Retry clears the error and preserves the selected language', async () => {
+    let requests = 0;
+    const { context, page } = await boot({ responder: route => ++requests === 1
+      ? route.fulfill({ status: 500 }) : route.fulfill({ json: fixture }) });
+    try {
+      await waitForRepos(page);
+      await page.locator('#repoFilters button').filter({ hasText: /^Python$/ }).click();
+      await page.locator('#retryRepos').click();
+      await waitForRepos(page);
+      assert.equal(requests, 2);
+      assert.equal(await page.locator('#repoNotice').textContent(), '');
+      assert.equal(await page.locator('#retryRepos').isVisible(), false);
+      assert.deepEqual(await page.locator('#repos h3').allTextContents(), ['reading-shelf']);
+    } finally { await context.close(); }
+  });
 
   await test('Load all pages, deduplicate and exclude training projects', async () => {
     const first = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, name: 'item-' + i }));

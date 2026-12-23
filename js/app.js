@@ -82,7 +82,8 @@ const works = [
   ['창업', '2026.12', '경남콘텐츠페어', '상멍이 캐릭터 굿즈 및 그림책 전시 기획 · 참가 확정 자료 기준']
 ];
 
-// 3. 화면에 영향을 주는 값을 하나의 객체에 모읍니다.
+// 3. 상태를 한곳에서 관리해 선택 표시, 카드 수, 목록이 같은 데이터를 기준으로 갱신되게 합니다.
+// 이벤트로 값이 바뀌면 해당 영역의 render 함수만 호출해 다른 영역의 DOM과 초점을 유지합니다.
 const state = {
   theme: systemTheme.matches ? 'dark' : 'light',
   menuOpen: false,
@@ -173,8 +174,16 @@ $('#timeline').innerHTML = career.map(([period, title, description]) => `
   </article>
 `).join('');
 
-// 같은 필터 구성 함수를 포트폴리오와 GitHub 언어 필터에 사용합니다.
-const renderFilters = (container, values, selected, onSelect) => {
+// 버튼은 렌더링마다 교체되므로 고정된 부모에 클릭 이벤트를 위임합니다.
+// 렌더 함수 밖에서 필터 그룹마다 한 번만 등록해 리스너 중복 실행을 막습니다.
+const bindFilter = (container, onSelect) => {
+  container.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button && container.contains(button)) onSelect(button.value);
+  });
+};
+
+const renderFilters = (container, values, selected) => {
   const restoreFocus = container.contains(document.activeElement);
   container.replaceChildren();
 
@@ -183,7 +192,7 @@ const renderFilters = (container, values, selected, onSelect) => {
     button.type = 'button';
     button.textContent = value;
     button.setAttribute('aria-pressed', String(value === selected));
-    button.addEventListener('click', () => onSelect(value));
+    button.value = value;
     container.append(button);
 
     // 재렌더링으로 기존 버튼이 제거되어도 키보드 초점을 유지합니다.
@@ -210,13 +219,14 @@ const renderWorks = () => {
   renderFilters(
     $('#workFilters'),
     ['전체', ...new Set(works.map(([category]) => category))],
-    state.work,
-    value => {
-      state.work = value;
-      renderWorks();
-    }
+    state.work
   );
 };
+bindFilter($('#workFilters'), value => {
+  if (state.work === value) return;
+  state.work = value;
+  renderWorks();
+});
 renderWorks();
 
 // 잘못된 링크 한 개 때문에 전체 카드 목록이 실패하지 않게 합니다.
@@ -233,14 +243,11 @@ const getSafeRepositoryURL = value => {
   return GITHUB_PROFILE;
 };
 
-// 9. 표시 중인 프로젝트와 언어 필터를 함께 갱신합니다.
+// 9. 필터 결과를 state에 따로 저장하지 않고 같은 배열에서 개수와 카드를 계산합니다.
 const renderRepos = () => {
   const { repos, language } = state;
   const languages = ['전체', ...new Set(repos.map(repo => repo.language || '기타'))];
-  renderFilters($('#repoFilters'), languages, language, value => {
-    state.language = value;
-    renderRepos();
-  });
+  renderFilters($('#repoFilters'), languages, language);
 
   const visibleRepos = repos.filter(repo => (
     language === '전체' || (repo.language || '기타') === language
@@ -261,8 +268,19 @@ const renderRepos = () => {
   `).join('');
 };
 
-// 백그라운드에서 전체 페이지를 가져옵니다. 일부만 성공하면 기존 목록을 유지합니다.
+bindFilter($('#repoFilters'), value => {
+  if (state.language === value) return;
+  state.language = value;
+  renderRepos();
+});
+
+// 필터로 개수가 바뀌어도 로딩·오류 안내는 다음 요청 결과까지 유지합니다.
+const repoNotice = $('#repoNotice');
+const retryRepos = $('#retryRepos');
 const refreshRepos = async () => {
+  retryRepos.hidden = true;
+  $('#repos').setAttribute('aria-busy', 'true');
+  repoNotice.textContent = '최신 프로젝트 로딩 중…';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   const projects = new Map();
@@ -272,27 +290,31 @@ const refreshRepos = async () => {
         `https://api.github.com/users/${GITHUB_USER}/repos?per_page=100&sort=updated&type=owner&page=${page}`,
         { signal: controller.signal, credentials: 'omit' }
       );
-      if (!response.ok) return;
+      if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
       const data = await response.json();
-      if (!Array.isArray(data)) return;
+      if (!Array.isArray(data)) throw new TypeError('저장소 목록 형식 오류');
       for (const repo of data) {
         if (isPublicProject(repo)) projects.set(repo.id, repo);
       }
       if (data.length < 100) break;
     }
+    // 모든 페이지가 성공한 뒤에만 목록을 교체하고, 사라진 언어가 선택된 채 남지 않게 합니다.
     state.repos = [...projects.values()];
     if (!state.repos.some(repo => (repo.language || '기타') === state.language)) {
       state.language = '전체';
     }
     renderRepos();
+    repoNotice.textContent = '';
   } catch {
-    // 연결 실패 및 시간 초과 시에도 이미 표시된 카드와 필터를 유지합니다.
+    repoNotice.textContent = '최신 프로젝트를 불러올 수 없습니다. 저장된 목록을 표시합니다.';
+    retryRepos.hidden = false;
   } finally {
     clearTimeout(timeout);
     $('#repos').setAttribute('aria-busy', 'false');
   }
 };
 
+retryRepos.addEventListener('click', refreshRepos);
 renderRepos();
 refreshRepos();
 
