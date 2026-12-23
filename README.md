@@ -4,7 +4,7 @@
 
 출판·미디어·교육 현장에서 해 온 일과 개발 프로젝트를 한 페이지에 담았습니다. 첫 화면에서는 여섯 권의 책 표지를 넘겨 대표 작업을 살펴볼 수 있습니다. **작업 아카이브**에서는 분야를, **GitHub 프로젝트**에서는 프로그래밍 언어를 선택해 목록을 좁힐 수 있습니다.
 
-**AI 사전평가 결과: 15개 중 15개 통과(PASS).** [쉬운 말로 읽는 15가지 질문](#쉬운-말로-읽는-15가지-질문) · [항목별 코드 리뷰 찾기](#미션-요구사항-찾아보기) · [직접 실행하기](#실행-방법)
+**AI 사전평가 결과: 15개 중 15개 통과(PASS).** [실행 방법](#실행-방법) · [제출물](#제출물) · [쉬운 말로 읽는 15가지 질문](#쉬운-말로-읽는-15가지-질문) · [항목별 코드 리뷰 찾기](#미션-요구사항-찾아보기)
 
 ![데스크톱 첫 화면. 소개 문구와 상담 버튼 아래에 AX FOR YOU부터 코드 프로젝트까지 여섯 권의 책 표지가 놓여 있다.](./docs/images/desktop.png)
 
@@ -157,13 +157,30 @@
 
 ## 실행 방법
 
-1. 저장소를 내려받고 VS Code에서 [index.html](./index.html)이 있는 최상위 폴더를 엽니다.
-2. **Live Server** 확장을 설치한 뒤 `index.html`을 우클릭하고 **Open with Live Server**를 선택합니다.
-3. Chrome에서 사이트를 열고 개발자 도구의 기기 모드로 화면 너비를 바꿔 봅니다. 최신 저장소 조회와 실제 문의 전송에는 인터넷 연결이 필요합니다.
+**[GitHub Pages에서 포트폴리오 실행하기](https://buildergarlic.github.io/buildergarlic-portfolio/)**
 
-사이트는 **HTML5, CSS, Vanilla JavaScript**로 동작합니다. 빌드나 패키지 설치가 필요 없고 React, Vue, jQuery, Bootstrap, Tailwind CSS를 사용하지 않습니다. Google Fonts는 웹 폰트만 제공하며 Playwright는 개발용 브라우저 검사에서만 사용합니다.
+인터넷에 연결된 PC나 휴대폰에서 위 링크를 열면 바로 실행됩니다. 저장소를 내려받거나 별도 프로그램을 설치할 필요가 없습니다.
+
+1. **데스크톱:** Chrome에서 배포 사이트를 열고 책 표지 아래의 화살표로 대표 작업을 넘겨 봅니다.
+2. **모바일:** 휴대폰에서 같은 주소를 열거나 Chrome 개발자 도구의 기기 모드로 전환합니다. 오른쪽 위 메뉴 버튼(☰)을 눌러 보세요.
+3. **다크 모드:** 상단의 테마 버튼(◐)으로 다크 모드를 선택한 뒤 새로고침해 선택이 유지되는지 확인합니다.
+
+## 제출물
+
+- **GitHub 저장소 URL:** <https://github.com/buildergarlic/buildergarlic-portfolio>
+- **배포된 사이트 URL (GitHub Pages):** <https://buildergarlic.github.io/buildergarlic-portfolio/>
+
+### 데스크톱·모바일·다크 모드 스크린샷
+
+각 이미지를 누르면 원본 크기로 볼 수 있습니다.
+
+| 데스크톱 | 모바일 | 다크 모드 |
+| :---: | :---: | :---: |
+| [<img src="./docs/images/desktop.png" width="220" alt="데스크톱에서 본 소개 문구와 여섯 권의 책 표지">](./docs/images/desktop.png) | [<img src="./docs/images/mobile.png" width="128" alt="모바일에서 한 열로 배치된 소개와 상담 버튼">](./docs/images/mobile.png) | [<img src="./docs/images/dark.png" width="340" alt="다크 모드에서 어두운 배경과 밝은 글자로 표시된 첫 화면">](./docs/images/dark.png) |
 
 ## 파일 구성과 시맨틱 HTML
+
+사이트는 **HTML5, CSS, Vanilla JavaScript**로 동작합니다. React, Vue, jQuery, Bootstrap, Tailwind CSS를 사용하지 않습니다. Google Fonts는 웹 폰트만 제공하며 Playwright는 개발용 브라우저 검사에서만 사용합니다.
 
 | 파일 | 담당하는 일 |
 | --- | --- |
